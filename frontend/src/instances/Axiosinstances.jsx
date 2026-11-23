@@ -1,12 +1,7 @@
 // utils/axiosInstance.js
 import axios from 'axios';
-import { clearStore, removeItem } from '../utils/encode';
-import {
-  getAuthToken,
-  IMPERSONATION_ORIGINAL_TOKEN_COOKIE,
-  removeAuthToken,
-  removeTokenCookie,
-} from '../utils/authToken';
+import { getAuthToken } from '../utils/authToken';
+import { handleExpiredSession } from '../utils/expiredSession';
 
 const axiosInstance = axios.create({
   // baseURL: 'http://localhost:3000/',
@@ -44,16 +39,7 @@ axiosInstance.interceptors.response.use(
       (errorCode === "TOKEN_EXPIRED" || errorCode === "INVALID_TOKEN")) {
       console.warn("Session expired. Logging out...");
 
-      // clear auth data
-      removeAuthToken();
-      removeTokenCookie(IMPERSONATION_ORIGINAL_TOKEN_COOKIE);
-      removeItem("isAuthenticated");
-      clearStore();
-
-      // prevent infinite reload loop
-      if (window.location.pathname !== "/") {
-        window.location.href = "/";
-      }
+      handleExpiredSession();
     }
 
     return Promise.reject(error);

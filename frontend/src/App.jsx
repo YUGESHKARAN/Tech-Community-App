@@ -44,6 +44,9 @@ import DirectorTeamPage from "./Pages/director/DirectorTeamPage.jsx";
 import EventsBrowsePage from "./Pages/event/EventsBrowsePage.jsx";
 import EventDetailPage from "./Pages/event/EventDetailPage.jsx";
 import EventsSectionPage from "./Pages/event/EventsSectionPage.jsx";
+import { SupportChatProvider } from "./support/chat/SupportChatContext.jsx";
+import SupportChatRoot from "./support/SupportChatRoot.jsx";
+import SupportWorkspace from "./support/SupportWorkspace.jsx";
 function App() {
   // Updated route definitions
 const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
@@ -184,6 +187,7 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
 
              <ScrollToHash />
              <ImpersonationBanner />
+             <SupportChatProvider>
             <Routes>
               {/* Public Routes for Login & Register */}
               <Route path="/" element={<Login />} />
@@ -195,6 +199,10 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
               <Route
                 path="/home"
                 element={<ProtectedRoute element={<HomePage />} />}
+              />
+              <Route
+                path="/support"
+                element={<ProtectedRoute element={<SupportWorkspace />} />}
               />
               <Route
                 path="/addPost"
@@ -361,6 +369,8 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
               />
 
             </Routes>
+            <SupportChatRoot />
+            </SupportChatProvider>
             
     </Router>
   </AuthProvider>
