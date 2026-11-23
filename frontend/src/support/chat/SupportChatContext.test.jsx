@@ -186,6 +186,8 @@ describe("support chat state", () => {
   it("keeps the composer text on a concurrent send conflict", async () => {
     streamChat.mockRejectedValue({ status: 409 });
     renderInProvider(<ChatHarness />);
+    expect(screen.queryByText("Enter to send")).not.toBeInTheDocument();
+    expect(screen.queryByText("Shift+Enter for newline")).not.toBeInTheDocument();
     const composer = screen.getByRole("textbox", { name: "Message Support" });
     fireEvent.change(composer, { target: { value: "Keep my question" } });
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
