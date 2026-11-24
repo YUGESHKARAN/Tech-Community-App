@@ -66,10 +66,11 @@ export default function SupportComposer({ compact = false }) {
             type="button"
             aria-label="Stop response"
             title="Stop response"
-            className="absolute bottom-1.5  right-1.5 flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.06] text-slate-100 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50"
+            // className="absolute bottom-1.5  right-1.5 flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.06] text-slate-100 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50"
+            className="absolute bottom-1.5  right-1.5 flex h-11 w-11 items-center justify-center  "
             onClick={stopStreaming}
           >
-            <Square size={14} className="text-red-500 bg-red-500" aria-hidden="true" />
+            <Square size={14} className="text-red-500 rounded bg-red-500" aria-hidden="true" />
           </button>
         ) : (
           <button

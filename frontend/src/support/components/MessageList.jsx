@@ -80,7 +80,7 @@ export default function MessageList({ compact = false }) {
       role="log"
       aria-live="polite"
       aria-label="Support conversation"
-      className={`min-h-0 flex-1 overflow-y-auto ${compact ? "px-4 py-3" : "px-5 py-5"}`}
+      className={`min-h-0 scrollbar-hide flex-1 overflow-y-auto ${compact ? "px-4 py-3" : "px-5 py-5"}`}
     >
       {loadingConversation ? (
         <div className="space-y-3" aria-label="Loading conversation">
