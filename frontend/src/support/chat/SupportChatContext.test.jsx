@@ -195,4 +195,19 @@ describe("support chat state", () => {
     await waitFor(() => expect(composer).toHaveValue("Keep my question"));
     expect(streamChat).toHaveBeenCalledOnce();
   });
+
+  it("shows a chat session error for a 401 without suggesting a reconnect", async () => {
+    sessionStorage.setItem("support_conversation_id", "c-401");
+    getConversation.mockResolvedValue({ conversationId: "c-401", messages: [] });
+    streamChat.mockRejectedValue({ status: 401, code: "internal" });
+    renderInProvider(<ChatHarness />);
+    await screen.findByText("How can I help?");
+    fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
+      target: { value: "Hello" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByText("Your chat session is invalid. Please try again later.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reconnect" })).not.toBeInTheDocument();
+    expect(sessionStorage.getItem("support_conversation_id")).toBe("c-401");
+  });
 });

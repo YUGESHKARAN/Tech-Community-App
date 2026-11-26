@@ -3,9 +3,15 @@ import { getErrorMessage, SupportApiError } from "./supportErrors";
 import { readRetryAfter } from "./supportClient";
 
 describe("support error messages", () => {
-  it("maps unauthorized errors to the expired-session message", () => {
+  it("maps unauthorized errors to a chat-specific message", () => {
     expect(getErrorMessage(new SupportApiError("unauthorized"))).toBe(
-      "Your session has expired. Sign in again.",
+      "Your chat session is invalid. Please try again later.",
+    );
+    expect(getErrorMessage(new SupportApiError("internal", "", 401))).toBe(
+      "Your chat session is invalid. Please try again later.",
+    );
+    expect(getErrorMessage({ response: { status: 401 } })).toBe(
+      "Your chat session is invalid. Please try again later.",
     );
   });
 

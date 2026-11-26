@@ -47,11 +47,14 @@ export const readSupportError = async (data) => {
 
 export const getErrorMessage = (error) => {
   const code = error?.response?.data?.error?.code || error?.code || "internal";
+  const status = error?.response?.status ?? error?.status;
 
+  if (status === 401 || code === "unauthorized") {
+    return "Your chat session is invalid. Please try again later.";
+  }
   if (error?.message === "VITE_SUPPORT_API_URL is not configured.") {
     return "Support is not configured in this environment.";
   }
-  if (code === "unauthorized") return "Your session has expired. Sign in again.";
   if (code === "forbidden") return "You do not have access to this.";
   if (code === "not_found") return "We could not find that.";
   if (code === "validation") return "Check the highlighted fields.";

@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deleteConversation, supportClient } from "./supportClient";
-import { handleExpiredSession } from "../../utils/expiredSession";
-
-vi.mock("../../utils/expiredSession", () => ({
-  handleExpiredSession: vi.fn(),
-}));
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -31,10 +26,4 @@ describe("deleteConversation", () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
-  it("uses the existing expired-session flow for 401 responses", async () => {
-    const error = { response: { status: 401 } };
-    const reject = supportClient.interceptors.response.handlers[0].rejected;
-    await expect(reject(error)).rejects.toBe(error);
-    expect(handleExpiredSession).toHaveBeenCalledOnce();
-  });
 });

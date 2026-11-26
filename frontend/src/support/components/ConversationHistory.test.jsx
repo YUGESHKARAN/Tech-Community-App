@@ -89,6 +89,12 @@ describe("conversation history", () => {
     expect(await screen.findByText("No conversations yet")).toBeInTheDocument();
   });
 
+  it("shows the chat session message if history cannot be loaded due to a 401", async () => {
+    listConversations.mockRejectedValue({ response: { status: 401 } });
+    renderHistory();
+    expect(await screen.findByText("Your chat session is invalid. Please try again later.")).toBeInTheDocument();
+  });
+
   it("loads more in API order and opens a selected conversation", async () => {
     listConversations
       .mockResolvedValueOnce(page([
@@ -156,6 +162,7 @@ describe("conversation history", () => {
     ["conflict", { response: { status: 409 } }, "Wait for the reply to finish or stop it"],
     ["network", new Error("offline"), "Could not delete. Try again."],
     ["rate limit", { response: { status: 429, data: { error: { code: "rate_limited" } }, headers: { "retry-after": "13" } } }, "You are sending messages too quickly. Try again in 13 seconds."],
+    ["unauthorized", { response: { status: 401 } }, "Your chat session is invalid. Please try again later."],
   ])("keeps the row and shows the %s error", async (_name, error, message) => {
     listConversations.mockResolvedValue(page([row("c1", "Chat")]));
     deleteConversation.mockRejectedValue(error);

@@ -1,6 +1,5 @@
 import axios from "axios";
 import { getAuthToken } from "../../utils/authToken";
-import { handleExpiredSession } from "../../utils/expiredSession";
 import { SupportApiError, readSupportError } from "./supportErrors";
 import { parseSseStream } from "./sse";
 
@@ -22,17 +21,6 @@ supportClient.interceptors.request.use((config) => {
 
   return config;
 });
-
-supportClient.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error?.response?.status === 401) {
-      handleExpiredSession();
-    }
-
-    return Promise.reject(error);
-  },
-);
 
 export const readRetryAfter = (headers) => {
   const value = typeof headers?.get === "function"

@@ -317,7 +317,9 @@ export const SupportChatProvider = ({ children }) => {
             message: messageText,
           }),
         );
-        setReconnectAvailable(Boolean(conversationIdRef.current));
+        if (error?.status !== 401 && error?.response?.status !== 401) {
+          setReconnectAvailable(Boolean(conversationIdRef.current));
+        }
       }
     } finally {
       if (controllerRef.current === controller) {
