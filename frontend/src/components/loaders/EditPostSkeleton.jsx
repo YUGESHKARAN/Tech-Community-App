@@ -4,7 +4,7 @@ import React from 'react'
 
 const EditPostSkeleton = () => {
   return (
-    <div className="w-full mx-auto px-3 md:px-12 animate-pulse">
+    <div className="w-full mx-auto px-1.5 md:px-12 animate-pulse">
       <div className="grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-6">
 
         {/* LEFT SIDEBAR */}
