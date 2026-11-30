@@ -1460,12 +1460,12 @@ function ViewDiscussion() {
                 }}
               />
               <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_85%_15%,_rgba(255,255,255,.7),_transparent_36%)]" />
-              <div className="relative flex items-center justify-between gap-4 px-5 py-2 md:px-7 md:py-3">
+              <div className="relative flex items-center justify-between gap-4 px-5 py-2.5 md:px-7 md:py-3">
                 <Link
                   to={`/techCommunityDetails/${communityId}`}
                   className="flex min-w-0 items-center gap-3 group"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/15 ring-1 ring-white/20">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg md:rounded-xl bg-black/15 ring-1 ring-white/20">
                     <DomainIcon className="text-xl text-white" />
                   </span>
                   <span className="min-w-0">
