@@ -1,7 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { TbDotsVertical, TbSettings, TbShare } from "react-icons/tb";
+import { TbDotsVertical, TbLogout, TbSettings, TbShare } from "react-icons/tb";
 import toast from "./toaster/Toast";
 import { shareCommunity } from "../utils/shareCommunity";
 import { twMerge } from "tailwind-merge";
@@ -12,6 +12,9 @@ export default function CommunityShareMenu({
   className = "",
   editPath,
   editDisabled = false,
+  onLeave,
+  leaveDisabled = false,
+  leaveLoading = false,
   bgClass="",
 }) {
   const [open, setOpen] = useState(false);
@@ -131,6 +134,22 @@ export default function CommunityShareMenu({
             <TbShare className="text-xs md:text-sm" aria-hidden="true" />
             Share
           </button>
+          {onLeave && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={leaveDisabled}
+              onClick={() => {
+                setOpen(false);
+                triggerRef.current?.focus();
+                onLeave();
+              }}
+              className="flex w-full items-center gap-1.5 whitespace-nowrap px-2 py-1.5 text-[11px] font-medium text-gray-300 hover:text-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+            >
+              <TbLogout className="text-xs md:text-sm" aria-hidden="true" />
+              {leaveLoading ? "Leaving..." : "Leave community"}
+            </button>
+          )}
         </div>
       )}
     </div>

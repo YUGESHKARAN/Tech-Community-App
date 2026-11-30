@@ -153,7 +153,7 @@ const CommunityBanner = ({
   const isJoined = community.userRole === "member";
   const membershipLabel = membershipStale
     ? membershipLoading ? "Refreshing..." : "Refresh membership"
-    : membershipLoading ? (isJoined ? "Leaving..." : "Joining...") : (isJoined ? "✓ Joined" : "+ Join");
+    : membershipLoading ? "Joining..." : "+ Join";
   if (!loader && community?.colorTheme) {
     return (
       <div
@@ -222,7 +222,7 @@ const CommunityBanner = ({
               </div>
             </div>
             <div className="ml-auto flex shrink-0 items-center  md:gap-1">
-              {role === "student" && community.userRole !== "coordinator" ? (
+              {role === "student" && community.userRole !== "coordinator" && (!isJoined || membershipStale) ? (
                 <button
                   type="button"
                   onClick={onMembershipAction}
@@ -250,6 +250,13 @@ const CommunityBanner = ({
                 className="relative"
                 editPath={canEdit && communityId ? `/techCommunityDetails/${communityId}/edit` : undefined}
                 editDisabled={isImpersonating()}
+                onLeave={role === "student" && isJoined && !membershipStale
+                  ? () => {
+                      if (window.confirm(`Leave ${community.name}?`)) onMembershipAction();
+                    }
+                  : undefined}
+                leaveDisabled={membershipLoading || !currentUserEmail || community._id !== communityId || isImpersonating()}
+                leaveLoading={membershipLoading}
                 bgClass="bg-gray-900/80 md:bg-white/25"
               />
             </div>

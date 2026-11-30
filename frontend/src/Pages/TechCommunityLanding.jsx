@@ -76,13 +76,14 @@ function TechCommunityLanding() {
   );
 
   // ── real membership toggle logic — unchanged from before ──
-  const { authorCommunity, setAuthorCommunity } = useAuthorCommunity(email);
+  const { setAuthorCommunity } = useAuthorCommunity(email);
   const { communityStats, statsLoader, setcommunityStats, getCommunityStats } =
     useGetCommunityStats();
 
   const loading = false; // swap for your hook's loading flag
 
   const [loadingDomains, setLoadingDomains] = useState(new Set());
+  const [staleDomains, setStaleDomains] = useState(new Set());
   const [activeFilter, setActiveFilter] = useState("all");
   const {streakData, streakLoader, getStreakDetails} = useStreak(authorId)
 
@@ -147,12 +148,11 @@ function TechCommunityLanding() {
   // };
 
   // console.log("communityStats", communityStats);
-  const updateCommunity = async (email, techCommunity) => {
-    if (loadingDomains.has(techCommunity)) return;
+  const updateCommunity = async (email, techCommunity, isJoined) => {
+    if (loadingDomains.has(techCommunity) || staleDomains.has(techCommunity)) return;
+    if (isJoined && !window.confirm(`Leave ${techCommunity}?`)) return;
 
     setLoadingDomains((prev) => new Set(prev).add(techCommunity));
-
-    const isJoined = authorCommunity?.includes(techCommunity);
 
     try {
       const response = await axiosInstance.put(
@@ -190,7 +190,9 @@ function TechCommunityLanding() {
         // getCommunityStats();
       }
     } catch (err) {
-      console.log("error", err);
+      console.error("Unable to update community membership:", err);
+      setStaleDomains((prev) => new Set(prev).add(techCommunity));
+      toast.error("Could not confirm membership change", "Refresh the page to check your membership.");
     } finally {
       setLoadingDomains((prev) => {
         const updated = new Set(prev);
@@ -260,6 +262,7 @@ function TechCommunityLanding() {
     // const Icon = style.icon;
     const Icon = item?.icon ? TbIcons[item.icon] : style.icon;
     const isLoading = loadingDomains.has(item.name);
+    const isStale = staleDomains.has(item.name);
     const bgColor = gradient?.from ?? style.from;
     const weeklyActivity = [
       item.weeklyPostCount > 0 && `${item.weeklyPostCount} ${item.weeklyPostCount === 1 ? "post" : "posts"}`,
@@ -429,23 +432,23 @@ function TechCommunityLanding() {
           ) : item.userRole === "member" ? (
             <button
               type="button"
-              onClick={() => updateCommunity(email, item.name)}
-              disabled={isLoading}
+              onClick={() => updateCommunity(email, item.name, true)}
+              disabled={isLoading || isStale}
               className="shrink-0 text-xs font-semibold px-3.5 py-1.5 rounded-full border border-white/10 bg-white/5 text-gray-300 disabled:opacity-50"
             >
-              {isLoading ? "Leaving..." : "✓ Joined"}
+              {isStale ? "Refresh page" : isLoading ? "Leaving..." : "✓ Joined"}
             </button>
           ) : (
             <>
               {role === "student" ? (
                 <button
                   type="button"
-                  onClick={() => updateCommunity(email, item.name)}
-                  disabled={isLoading}
+                  onClick={() => updateCommunity(email, item.name, false)}
+                  disabled={isLoading || isStale}
                   className="shrink-0 text-xs font-semibold px-3.5 py-1.5 rounded-full text-white disabled:opacity-50"
                   style={{ background: bgColor }}
                 >
-                  {isLoading ? "Joining..." : "+ Join"}
+                  {isStale ? "Refresh page" : isLoading ? "Joining..." : "+ Join"}
                 </button>
               ) : (
                 <div className="text-xs font-semibold px-3.5 py-1.5 border border-neutral-700 rounded-full text-white disabled:opacity-50">
