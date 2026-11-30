@@ -394,6 +394,8 @@ const TagSelector = ({
         />
         {query && (
           <button
+            type="button"
+            aria-label="Clear tag search"
             onClick={() => setQuery("")}
             className="text-gray-500 hover:text-gray-300"
           >
@@ -506,6 +508,8 @@ const LinkedPostPanel = ({
   onClose,
   hasMore,
   isLoading,
+  error,
+  onRetry,
   onLoadMore,
 }) => {
   const [query, setQuery] = useState("");
@@ -519,11 +523,11 @@ const LinkedPostPanel = ({
 
   const handleScroll = useCallback(() => {
     const el = listRef.current;
-    if (!el || isLoading || !hasMore) return;
+    if (!el || isLoading || error || !hasMore) return;
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) {
       onLoadMore();
     }
-  }, [hasMore, isLoading, onLoadMore]);
+  }, [error, hasMore, isLoading, onLoadMore]);
 
   return (
     <div className="theme border border-[#1e293b] rounded-xl overflow-hidden">
@@ -571,7 +575,7 @@ const LinkedPostPanel = ({
           </button>
         )}
 
-        {filtered.length === 0 ? (
+        {filtered.length === 0 && !isLoading && !error ? (
           <p className="text-xs text-gray-600 text-center py-8">
             No posts found.
           </p>
@@ -606,7 +610,7 @@ const LinkedPostPanel = ({
                     {post.title}
                   </p>
                   <p className="text-[10px] text-gray-500">
-                    {post.authorId?.authorName} · {getTimeAgo(post.timestamp)}
+                    {post.authorName || post.authorId?.authorName} · {getTimeAgo(post.timestamp)}
                   </p>
                 </div>
                 {isSelected && (
@@ -619,8 +623,14 @@ const LinkedPostPanel = ({
 
         {isLoading && (
           <div className="px-4 py-3 text-[10px] text-gray-400 text-center">
-            Loading more posts...
+            {posts.length ? "Loading more posts..." : "Loading posts..."}
           </div>
+        )}
+        {error && (
+          <p role="alert" className="px-4 py-3 text-xs text-red-400">
+            Unable to load posts.{" "}
+            <button type="button" onClick={onRetry} className="underline">Retry</button>
+          </p>
         )}
       </div>
     </div>
@@ -631,8 +641,10 @@ const LinkedPostPanel = ({
 //  PAGE
 // ─────────────────────────────────────────────────────────────────────────────
 function CreateDiscussion() {
-  const { communityId } = useParams();
+  const { communityId, discussionId } = useParams();
+  const isEditing = Boolean(discussionId);
   const navigate = useNavigate();
+  const discussionUrl = `/discussion/${communityId}/${discussionId}`;
 
   const currentUserRole = getItem("role");
   const isCoordinator =
@@ -649,6 +661,11 @@ function CreateDiscussion() {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [initialDiscussion, setInitialDiscussion] = useState(null);
+  const [editLoading, setEditLoading] = useState(isEditing);
+  const [editError, setEditError] = useState("");
+  const [tagsError, setTagsError] = useState("");
+  const [tagsLoading, setTagsLoading] = useState(true);
     const [whoCanPost, setWhoCanPost] = useState("");
 
     const getCommunitySettings = async() => {
@@ -681,6 +698,8 @@ function CreateDiscussion() {
 
   const getTags = async () => {
     try {
+      setTagsLoading(true);
+      setTagsError("");
       const res = await axiosInstance.get(`/bytes/discuss/${communityId}/tags`);
       //  console.log("res data", res.data)
       if (res.status === 200) {
@@ -688,13 +707,40 @@ function CreateDiscussion() {
         setTags(res.data.tags);
       }
     } catch (err) {
-      console.log("error", err.message);
+      console.error("Error fetching discussion tags:", err);
+      setTagsError("Unable to load tags. Please try again.");
+    } finally {
+      setTagsLoading(false);
     }
   };
 
   useEffect(() => {
     getTags();
   }, [communityId]);
+  useEffect(() => {
+    if (!isEditing) return;
+    let active = true;
+    setEditLoading(true);
+    setEditError("");
+    axiosInstance.get(`/bytes/discuss/${communityId}/discussions/${discussionId}`)
+      .then((res) => {
+        if (!active) return;
+        const discussion = res.data.discussion;
+        setInitialDiscussion(discussion);
+        setTitle(discussion.title);
+        setBody(discussion.body);
+        setCategory(discussion.category);
+        setSelectedTagIds((discussion.tags || []).map((tag) => tag._id));
+        setLinkedPost(discussion.linkedPostId);
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error("Error loading discussion for editing:", err);
+        setEditError(err?.response?.data?.message || "Unable to load the discussion.");
+      })
+      .finally(() => { if (active) setEditLoading(false); });
+    return () => { active = false; };
+  }, [communityId, discussionId, isEditing]);
   // const posts = SAMPLE_POSTS;
  // swap for settings.whoCanPost
 
@@ -711,6 +757,7 @@ function CreateDiscussion() {
     error,
     fetchCommunityPosts,
     loadMorePosts,
+    page,
   } = useCommunityPosts(communityId);
 
 
@@ -726,10 +773,10 @@ function CreateDiscussion() {
 
   // redirect if no permission
   useEffect(() => {
-    if ((!isCoordinator && whoCanPost === "coordinator") || isImpersonating()) {
+    if ((!isEditing && !isCoordinator && whoCanPost === "coordinator") || isImpersonating()) {
       navigate(`/techCommunityDetails/${communityId}?tab=discussions`);
     }
-  }, [isCoordinator, whoCanPost, communityId, navigate]);
+  }, [isCoordinator, isEditing, whoCanPost, communityId, navigate]);
 
   // console.log("whoCanPost", whoCanPost)
 
@@ -756,8 +803,12 @@ function CreateDiscussion() {
     if (title.trim().length > 300)
       e.title = "Title must be under 300 characters.";
     if (!body.trim()) e.body = "Body is required.";
-    if (!isCoordinator && category === "announcement")
+    if (!isCoordinator && category === "announcement" && initialDiscussion?.category !== "announcement")
       e.category = "Only coordinators can post announcements.";
+    if ((initialDiscussion?.isSolved || initialDiscussion?.solvedReplyId) && category !== "qa")
+      e.category = "Unmark the accepted answer before changing the category.";
+    if (isEditing && tagsError)
+      e.submit = "Reload the tags before saving.";
     return e;
   };
 
@@ -774,32 +825,42 @@ function CreateDiscussion() {
     setLoading(true);
 
     try {
-      const res = await axiosInstance.post(
-        `/bytes/discuss/${communityId}/discussions`,
-        {
+      const payload = {
           category,
           title: title.trim(),
           body: body.trim(),
           tags: selectedTagIds,
           linkedPostId: linkedPost?._id || null,
-        },
-      );
-      if (res.status === 201) {
+      };
+      if (isEditing) {
+        await axiosInstance.patch(
+          `/bytes/discuss/${communityId}/discussions/${discussionId}`,
+          payload,
+        );
+        toast.success("Discussion updated successfully");
+        navigate(discussionUrl);
+      } else {
+        await axiosInstance.post(`/bytes/discuss/${communityId}/discussions`, payload);
         toast.success("Discussion created Successfully !");
         navigate(`/techCommunityDetails/${communityId}`);
       }
     } catch (err) {
       setErrors({
-        submit: err?.response?.data?.message || "Failed to post. Try again.",
+        submit: err?.response?.data?.message || (isEditing ? "Failed to save changes. Try again." : "Failed to post. Try again."),
       });
       setSubmitting(false);
     } finally {
       setLoading(false);
+      setSubmitting(false);
     }
   };
 
   // ── Selected tags display ─────────────────────────────────────────────────
-  const selectedTags = tags?.filter((t) => selectedTagIds.includes(t._id));
+  const availableTags = [...tags];
+  for (const tag of initialDiscussion?.tags || []) {
+    if (!availableTags.some((item) => item._id === tag._id)) availableTags.push(tag);
+  }
+  const selectedTags = availableTags.filter((t) => selectedTagIds.includes(t._id));
 
   // console.log("posts", posts)
   // console.log("tags", tags);
@@ -816,15 +877,21 @@ function CreateDiscussion() {
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <Link
-              to={`/techCommunityDetails/${communityId}`}
+              to={isEditing ? discussionUrl : `/techCommunityDetails/${communityId}`}
               className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 transition-colors"
             >
-              <TbArrowLeft className="text-sm" /> Back to discussions
+              <TbArrowLeft className="text-sm" /> {isEditing ? "Back to discussion" : "Back to discussions"}
             </Link>
           </div>
         </div>
 
+        {editLoading ? (
+          <p className="text-xs text-gray-400">Loading discussion...</p>
+        ) : editError ? (
+          <p role="alert" className="text-xs text-red-400">{editError}</p>
+        ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+          {isEditing && <h1 className="text-lg font-semibold text-gray-100">Edit discussion</h1>}
           {/* ── Category picker ── */}
           <div>
             <label className="block text-xs font-semibold text-gray-300 mb-2">
@@ -850,7 +917,8 @@ function CreateDiscussion() {
                 <div className="absolute top-12 left-0 z-50 w-64 theme border border-[#1e293b] rounded-lg md:rounded-xl overflow-hidden shadow-2xl py-1">
                   {CATEGORIES.map((cat) => {
                     const isDisabled =
-                      cat.value === "announcement" && !isCoordinator;
+                      (cat.value === "announcement" && !isCoordinator && initialDiscussion?.category !== "announcement") ||
+                      ((initialDiscussion?.isSolved || initialDiscussion?.solvedReplyId) && cat.value !== "qa");
                     return (
                       <button
                         key={cat.value}
@@ -885,6 +953,9 @@ function CreateDiscussion() {
             </div>
             {errors.category && (
               <p className="text-[10px] text-red-400 mt-1">{errors.category}</p>
+            )}
+            {(initialDiscussion?.isSolved || initialDiscussion?.solvedReplyId) && (
+              <p className="text-[10px] text-gray-400 mt-1">Unmark the accepted answer before changing the category.</p>
             )}
           </div>
 
@@ -957,9 +1028,15 @@ function CreateDiscussion() {
               </div>
             )}
 
+            {tagsError && (
+              <div role="alert" className="mb-2 text-xs text-red-400">
+                {tagsError}{" "}
+                <button type="button" onClick={getTags} className="underline">Retry</button>
+              </div>
+            )}
             <TagSelector
               communityId={communityId}
-              existingTags={tags}
+              existingTags={availableTags}
               selectedIds={selectedTagIds}
               onToggle={toggleTag}
               onTagCreated={handleTagCreated}
@@ -996,9 +1073,9 @@ function CreateDiscussion() {
             {/* linked post preview */}
             {linkedPost && !showPostPanel && (
               <div className="flex items-center gap-3 px-4 py-3 theme border border-[#1e293b] rounded-lg md:rounded-xl">
-                {linkedPost.image ? (
+                {linkedPost.image || linkedPost.thumbnail ? (
                   <img
-                    src={`${S3}${linkedPost.image}`}
+                    src={`${S3}${linkedPost.image || linkedPost.thumbnail}`}
                     className="w-10 h-10 rounded-lg object-cover bg-gray-700 flex-shrink-0"
                     alt=""
                   />
@@ -1012,13 +1089,14 @@ function CreateDiscussion() {
                     {linkedPost.title}
                   </p>
                   <p className="text-[10px] text-gray-500">
-                    {linkedPost.authorId?.authorName} ·{" "}
-                    {getTimeAgo(linkedPost.timestamp)}
+                    {linkedPost.authorName || linkedPost.authorId?.authorName || linkedPost.author?.authorname}
+                    {linkedPost.timestamp && ` · ${getTimeAgo(linkedPost.timestamp)}`}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setLinkedPost(null)}
+                  aria-label="Remove linked post"
                   className="text-gray-500 hover:text-gray-300 transition-colors"
                 >
                   <TbX className="text-sm" />
@@ -1034,6 +1112,8 @@ function CreateDiscussion() {
                 onClose={() => setShowPostPanel(false)}
                 hasMore={hasMore}
                 isLoading={isLoading}
+                error={error}
+                onRetry={() => fetchCommunityPosts(undefined, page, page > 1)}
                 onLoadMore={loadMorePosts}
               />
             )}
@@ -1050,21 +1130,22 @@ function CreateDiscussion() {
           {/* ── Actions ── */}
           <div className="flex items-center justify-between pt-2 border-t border-white/5">
             <Link
-              to={`/techCommunityDetails/${communityId}`}
+              to={isEditing ? discussionUrl : `/techCommunityDetails/${communityId}`}
               className="text-xs text-gray-500 hover:text-gray-300 transition-colors"
             >
               Cancel
             </Link>
             <button
               type="submit"
-              disabled={submitting || !title.trim() || !body.trim()}
+              disabled={submitting || (isEditing && (tagsLoading || Boolean(tagsError))) || !title.trim() || !body.trim()}
               className="flex items-center gap-2 text-xs font-semibold px-5 py-2.5 rounded-xl bg-emerald-600 text-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-500 transition-colors"
             >
               <TbSend className="text-sm" />
-              {submitting ? "Posting..." : "Post discussion"}
+              {submitting ? (isEditing ? "Saving..." : "Posting...") : (isEditing ? "Save changes" : "Post discussion")}
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

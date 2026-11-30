@@ -258,6 +258,10 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
                 path="/discussion/:communityId/:discussionId"
                 element={<ProtectedRoute element={<ViewDiscussion />} />}
               />
+              <Route
+                path="/discussion/:communityId/:discussionId/edit"
+                element={<ProtectedRoute element={<CreateDiscussion />} />}
+              />
 
               
               <Route path="/events" element={<EventsBrowsePage />} />

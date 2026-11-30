@@ -921,7 +921,6 @@ function ViewDiscussion() {
   const [replyPage, setReplyPage] = useState(1);
 
   const [showReplyCompose, setShowReplyCompose] = useState(false);
-  const [editingDiscussion, setEditingDiscussion] = useState(false);
   const [discussionBody, setDiscussionBody] = useState("");
   const [discussionLoader, setDiscussionLoader] = useState(false);
   const [repliesLoader, setRepliesLoader] = useState(false);
@@ -1032,7 +1031,7 @@ function ViewDiscussion() {
           {
             label: "Edit",
             icon: <TbPencil className="text-sm" />,
-            onClick: () => setEditingDiscussion(true),
+            onClick: () => navigate(`/discussion/${communityId}/${discussionId}/edit`),
           },
         ]
       : []),
@@ -1335,25 +1334,6 @@ function ViewDiscussion() {
     }
   };
 
-  // ── Edit discussion body ──────────────────────────────────────────────────
-  const handleEditDiscussion = async (newBody) => {
-    setDiscussionBody(newBody);
-    setEditingDiscussion(false);
-    try {
-      const res = await axiosInstance.patch(
-        `/bytes/discuss/${communityId}/discussions/${discussion?._id}`,
-        { body: newBody },
-      );
-
-      if (res.status===200)
-      {
-        toast.success("Edied !", "Discussion edited successfully")
-      }
-    } catch (err) {
-      console.error("Edit discussion error:", err);
-    }
-  };
-
   // ── Delete discussion ─────────────────────────────────────────────────────
   const handleDeleteDiscussion = async () => {
     try {
@@ -1622,14 +1602,6 @@ function ViewDiscussion() {
                   </div>
 
                   {/* body */}
-                  {editingDiscussion ? (
-                    <InlineEdit
-                      // initialValue={discussionBody}
-                      initialValue={discussionBody}
-                      onSave={handleEditDiscussion}
-                      onCancel={() => setEditingDiscussion(false)}
-                    />
-                  ) : (
                     <p
                       className="
                     prose
@@ -1645,7 +1617,6 @@ function ViewDiscussion() {
                     >
                       <RenderTextWithHashtags text={discussionBody} />
                     </p>
-                  )}
 
                   {/* footer stats */}
                   <div className="flex items-center gap-4 mt-4 pt-3 border-t border-white/5 text-[10px] text-gray-500">
