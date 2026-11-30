@@ -296,29 +296,29 @@ function TechCommunityLanding() {
             }}
           >
 
-            <div
-  className="absolute inset-0 pointer-events-none opacity-[0.28]"
-  style={{
-    backgroundImage: `
-      linear-gradient(
-        rgba(255,255,255,0.32) 1px,
-        transparent 1px
-      ),
-      linear-gradient(
-        90deg,
-        rgba(255,255,255,0.32) 1px,
-        transparent 1px
-      )
-    `,
-    backgroundSize: "28px 28px",
-    maskImage:
-      "linear-gradient(to bottom, black 0%, rgba(0,0,0,.85) 65%, transparent 100%)",
-    WebkitMaskImage:
-      "linear-gradient(to bottom, black 0%, rgba(0,0,0,.85) 65%, transparent 100%)",
-  }}
-/>
-            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
-              <Icon className="text-white text-sm md:text-lg" />
+           <div
+            className="absolute inset-0 pointer-events-none opacity-[0.28]"
+            style={{
+              backgroundImage: `
+                linear-gradient(
+                  rgba(255,255,255,0.32) 1px,
+                  transparent 1px
+                ),
+                linear-gradient(
+                  90deg,
+                  rgba(255,255,255,0.32) 1px,
+                  transparent 1px
+                )
+              `,
+              backgroundSize: "28px 28px",
+              maskImage:
+                "linear-gradient(to bottom, black 0%, rgba(0,0,0,.85) 65%, transparent 100%)",
+              WebkitMaskImage:
+                "linear-gradient(to bottom, black 0%, rgba(0,0,0,.85) 65%, transparent 100%)",
+            }}
+          />
+            <div className="w-10 h-10 rounded-lg md:rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+              <Icon className="text-white text-lg md:text-xl" />
             </div>
             <div className={`min-w-0 ${item.userRole ? "pr-28" : "pr-10"}`}>
               <h2 className="text-white font-semibold text-base truncate">

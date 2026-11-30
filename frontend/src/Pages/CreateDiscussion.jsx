@@ -41,6 +41,7 @@ import useCommunityPosts from "../hooks/SingleTechDomain/useCommunityPosts";
 import getTimeAgo from "../components/DateCovertion";
 import RenderTextWithHashtags from "../components/RenderTextWithHashtags";
 import { isImpersonating } from "../hooks/director/Useimpersonation";
+import { DiscussionFormSkeleton } from "../components/loaders/community/DiscussionFormSkeleton";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const S3 = "https://open-access-blog-image.s3.us-east-1.amazonaws.com/";
@@ -886,7 +887,8 @@ function CreateDiscussion() {
         </div>
 
         {editLoading ? (
-          <p className="text-xs text-gray-400">Loading discussion...</p>
+          // <p className="text-xs text-gray-400">Loading discussion...</p>
+          <DiscussionFormSkeleton isEditing={editLoading} />
         ) : editError ? (
           <p role="alert" className="text-xs text-red-400">{editError}</p>
         ) : (
@@ -901,7 +903,7 @@ function CreateDiscussion() {
               <button
                 type="button"
                 onClick={() => setCategoryOpen((v) => !v)}
-                className={`flex items-center justify-between w-full md:w-64 px-4 py-2.5 rounded-lg md:rounded-xl border text-xs transition-colors ${
+                className={`flex items-center justify-between w-full px-4 py-2.5 rounded-lg md:rounded-xl border text-xs transition-colors ${
                   CATEGORY_COLORS[category]
                     ? `${CATEGORY_COLORS[category]}`
                     : "border-[#1e293b] text-gray-300"
