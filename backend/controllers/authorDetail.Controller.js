@@ -752,7 +752,7 @@ const getAllAuthorsByDomain = async (req, res) => {
 
 const updateAuthor = async (req, res) => {
   // console.log("updateAuthor called");
-  const { authorname, email, role, techcommunity, links, bio } = req.body;
+  const { authorname, email, role, techcommunity, links, bio, removeProfile } = req.body;
 
   const isNewProfile = req.file ? `${uuidv4()}-${req.file.originalname}` : null;
   try {
@@ -767,6 +767,17 @@ const updateAuthor = async (req, res) => {
     });
     if (!author) {
       return res.status(404).json({ message: "Author not found" });
+    }
+    if (removeProfile !== undefined && !["true", "false"].includes(removeProfile)) {
+      return res.status(400).json({ message: "Invalid profile removal request" });
+    }
+    if (removeProfile === "true") {
+      if (String(author._id) !== String(req.user.authorId)) {
+        return res.status(403).json({ message: "Not authorised to remove this profile picture" });
+      }
+      if (req.file) {
+        return res.status(400).json({ message: "Cannot upload and remove a profile picture together" });
+      }
     }
 
     let parsedLinks = author.personalLinks || [];
@@ -800,7 +811,11 @@ const updateAuthor = async (req, res) => {
     author.email = email;
     author.bio = bio;
 
-    if (isNewProfile) {
+    let removedProfileKey = null;
+    if (removeProfile === "true" && author.profile) {
+      removedProfileKey = author.profile;
+      author.profile = "";
+    } else if (isNewProfile) {
       const profile = author.profile || `${uuidv4()}-${req.file.originalname}`;
       // delete old profile from S3 if one existed
       if (author.profile) {
@@ -842,6 +857,27 @@ const updateAuthor = async (req, res) => {
     }
 
     const saved = await author.save();
+    if (removedProfileKey) {
+      try {
+        await s3.send(new DeleteObjectCommand({ Bucket: bucketName, Key: removedProfileKey }));
+      } catch (error) {
+        console.error("Failed to delete profile picture from S3:", error);
+        let rollback;
+        try {
+          rollback = await Author.updateOne(
+            { _id: author._id, tenantId, profile: "" },
+            { $set: { profile: removedProfileKey } },
+          );
+        } catch (rollbackError) {
+          console.error("Failed to restore profile picture reference:", rollbackError);
+          return res.status(500).json({ message: "Profile was updated, but picture removal could not be completed. Refresh and contact support." });
+        }
+        if (rollback.modifiedCount !== 1) {
+          return res.status(500).json({ message: "Profile was updated, but picture removal could not be completed. Refresh and contact support." });
+        }
+        return res.status(500).json({ message: "Unable to remove the profile picture. Your other changes may have been saved; please try again." });
+      }
+    }
     const { password, otp, otpExpiresAt, ...safeData } = saved.toObject();
 
     res
