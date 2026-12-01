@@ -40,6 +40,7 @@ function ProfilePage() {
   const [authorName, setAuthorName] = useState("");
   const [authorEmail, setAuthorEmail] = useState("");
   const [profileFile, setProfileFile] = useState(null);
+  const [removeProfile, setRemoveProfile] = useState(false);
   const [followers, setFollowers] = useState([]);
   const [following, setFollowing] = useState([]);
   const navigate = useNavigate();
@@ -152,6 +153,7 @@ function ProfilePage() {
 
   const handleCropComplete = (croppedFile) => {
     setProfileFile(croppedFile);
+    setRemoveProfile(false);
     setPreviewImage(URL.createObjectURL(croppedFile));
     setUpdateButton(true);
     setCropFile(null);
@@ -169,6 +171,7 @@ function ProfilePage() {
     formData.append("bio", bioDescription);
 
     if (profileFile) formData.append("profile", profileFile);
+    if (removeProfile) formData.append("removeProfile", "true");
 
     try {
       const response = await axiosInstance.put(
@@ -181,28 +184,29 @@ function ProfilePage() {
         // navigate("/home"); // Redirect to the homepage
         console.log("response", response.data)
         toast.success("Updated !", "Account details updated successfully");
-        if (profileFile) {
-          const savedProfile = response.data.data.profile;
+        if (profileFile || removeProfile) {
+          const savedProfile = response.data.data.profile || "";
           storeItem("profile", savedProfile);
           setAuthor((current) => ({ ...current, profile: savedProfile }));
           setProfileFile(null);
           setPreviewImage(null);
+          setRemoveProfile(false);
         }
         setLinks([]);
         fetchAuthor();
         setLinkId(null); // Reset link ID after submission
         setShowLinkBox(false);
+        setUpdateButton(false);
+        setBioEdit(false);
+        setEditProfile(false);
       }
 
       // console.log("links", links);
     } catch (error) {
       console.log("Error updating profile:", error);
-      toast.error("Error updating profile");
+      toast.error("Error updating profile", error?.response?.data?.message || "Please try again.");
     } finally {
       setLoading(false);
-      setUpdateButton(false);
-      setBioEdit(false);
-      setEditProfile(false);
     }
   };
 
@@ -372,6 +376,11 @@ function ProfilePage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.25 }}
                   onClick={() => {
+                    if (editProfile) {
+                      setRemoveProfile(false);
+                      setProfileFile(null);
+                      setPreviewImage(null);
+                    }
                     setEditProfile((prev) => !prev);
                     setBioEdit(false);
                   }}
@@ -449,7 +458,7 @@ function ProfilePage() {
                       alt="Preview"
                       className="w-14 h-14 md:w-24 md:h-24 rounded-full object-cover border md:border-2 border-emerald-500/60"
                     />
-                  ) : author.profile ? (
+                  ) : author.profile && !removeProfile ? (
                     <ProfilePicturePreview
                       src={`https://open-access-blog-image.s3.us-east-1.amazonaws.com/${author.profile}`}
                       alt="Profile"
@@ -469,6 +478,21 @@ function ProfilePage() {
                       <MdEdit className="text-xs" />
                     </label>
                   )}
+                  {editProfile && (author.profile || previewImage) && !removeProfile && (
+                    <button
+                      type="button"
+                      aria-label="Remove profile picture"
+                      onClick={() => {
+                        setProfileFile(null);
+                        setPreviewImage(null);
+                        setRemoveProfile(Boolean(author.profile));
+                        setUpdateButton(true);
+                      }}
+                      className="absolute bottom-0 md:bottom-1 -left-0.5 md:left-1 flex h-5 w-5 items-center justify-center rounded-full border border-white/10 bg-gray-700 text-red-400 hover:text-red-300"
+                    >
+                      <RiDeleteBin6Line className="text-xs" />
+                    </button>
+                  )}
                 </div>
                 {editProfile && (
                   <div className="flex flex-col gap-1.5">
@@ -479,6 +503,18 @@ function ProfilePage() {
                       onChange={onImageChange}
                       className="hidden"
                     />
+                    {removeProfile && (
+                      <div className="text-[10px] text-gray-400">
+                        <p>Picture will be removed when saved.</p>
+                        <button
+                          type="button"
+                          onClick={() => setRemoveProfile(false)}
+                          className="hover:text-gray-200 underline"
+                        >
+                          Undo removal
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
                 </div>
