@@ -679,7 +679,7 @@ const isDirty = useMemo(() => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setPreview(true)}
-              className="flex items-center gap-1.5 text-[10px] md:text-xs font-medium px-2 md:px-3.5 py-1 md:py-2 rounded-lg md rounded-lg:md:rounded-xl border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-colors"
+              className="flex items-center gap-1.5 text-[10px] md:text-xs font-medium px-2 md:px-3.5 py-1.5 md:py-2 rounded-lg md:rounded-xl border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-colors"
             >
               <TbEye className="text-sm" /> Preview
             </button>
@@ -687,7 +687,7 @@ const isDirty = useMemo(() => {
               <button
                 onClick={handleSave}
                 disabled={!isDirty || loading}
-                className="flex items-center gap-1.5 text-[10px] md:text-xs  font-semibold px-3.5 py-1 md:py-2 rounded-lg md rounded-lg:md:rounded-xl text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                className="flex items-center gap-1.5 text-[10px] md:text-xs  font-semibold px-3.5 py-1.5 md:py-2 rounded-lg  md:rounded-xl text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                 style={{
                   background: isDirty && !loading ? gradient.from : undefined,
                 }}
