@@ -473,9 +473,9 @@ function ProfilePage() {
                     <label
                       htmlFor="profile-picture-input"
                       aria-label="Upload and edit profile picture"
-                      className="absolute bottom-0 md:bottom-1 -right-0.5 md:right-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-gray-700 text-emerald-400"
+                      className="absolute bottom-0 md:bottom-1 -right-0.5 md:right-1 flex  md:h-6 md:w-6 h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-white/10 theme md:bg-gray-800 text-emerald-400"
                     >
-                      <MdEdit className="text-xs" />
+                      <MdEdit className="text-[11px] md:text-sm" />
                     </label>
                   )}
                   {editProfile && (author.profile || previewImage) && !removeProfile && (
@@ -488,9 +488,9 @@ function ProfilePage() {
                         setRemoveProfile(Boolean(author.profile));
                         setUpdateButton(true);
                       }}
-                      className="absolute bottom-0 md:bottom-1 -left-0.5 md:left-1 flex h-5 w-5 items-center justify-center rounded-full border border-white/10 bg-gray-700 text-red-400 hover:text-red-300"
+                      className="absolute bottom-0 md:bottom-1 -left-0.5 md:left-1 flex md:h-6 md:w-6 h-4 w-4 items-center justify-center rounded-full border border-white/10 theme md:bg-gray-800 text-red-500"
                     >
-                      <RiDeleteBin6Line className="text-xs" />
+                      <RiDeleteBin6Line className="text-[11px] md:text-sm" />
                     </button>
                   )}
                 </div>
@@ -539,7 +539,7 @@ function ProfilePage() {
                           setAuthorName(e.target.value);
                           setUpdateButton(true);
                         }}
-                        className={`w-full px-2 py-2 md:mt-2 text-xs border border-emerald-700 bg-transparent  rounded-lg text-gray-300 outline-none  focus:border-emerald-500/40
+                        className={`w-full px-2 py-2 md:mt-2 text-xs border border-emerald-700 bg-transparent  rounded-lg text-white outline-none  focus:border-emerald-500/40
                         focus:ring-2
                         focus:ring-emerald-500/10
                         transition-all duration-200 placeholder:text-gray-600`}
@@ -1037,11 +1037,11 @@ function ProfilePage() {
 
                 {/* ── Submit row ──────────────────────────────────────── */}
                 {updateButton && editProfile && (
-                  <div className="mt-7 md:mt-4 ">
+                  <div className="mt-7 z-0 md:mt-4 ">
                     <button
                       type="submit"
                       disabled={loading || !updateButton}
-                      className={`px-5 py-2.5 text-xs md:text-sm rounded-lg scale-105 ${!loading && 'animate-pulse'} bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors disabled:bg-gray-700/50 disabled:border-none disabled:text-gray-400 disabled:cursor-not-allowed`}
+                      className={`px-5 py-2.5 text-xs md:text-sm rounded-lg scale-105 ${!loading &&  ' animate-pulse'} bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors disabled:bg-gray-700/50 disabled:border-none disabled:text-gray-400 disabled:cursor-not-allowed`}
                     >
                       {loading ? "Updating…" : "Update My Profile"}
                     </button>
