@@ -710,6 +710,7 @@ function NavBar() {
               flex flex-col
               transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]
               border border-white/10
+              rounded-br-2xl rounded-tr-2xl 
               ${isImpersonating() ? "mt-10" : "mt"}
               ${
                 isSidebarOpen
