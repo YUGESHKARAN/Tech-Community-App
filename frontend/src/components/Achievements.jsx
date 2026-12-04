@@ -654,7 +654,7 @@ export default function AchievementSection({ badges = [], achievementRef }) {
                           },
                         },
                       }}
-                      className="xl:flex grid items-center md:gap-4"
+                      className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4  items-center md:gap-4"
                     >
                       {badges.map((badge) => (
                         <motion.div
