@@ -40,6 +40,8 @@ Many institutions have talented student developers, but meaningful interaction a
 
 Each institution receives its own dedicated community space where contributors can publish content across organized domains, members can explore content with AI assisted support,  join communities, engage in discussions, collaborate with peers, receive announcements and discover fellow developers across campus. Administrators gain visibility into platform insights, community engagement and contributor activity while maintaining a secure, well-managed and organized environment.
 
+Announcements show the sender's current profile picture when the page is fetched. If the sender no longer exists or has no profile picture, a default placeholder is shown.
+
 **Why Bytes Base?**
 
 Bytes Base helps institutions cultivate an active technical community by encouraging students to share knowledge, collaborate on ideas, engage with peers and learn from one another. The platform transforms isolated contributors into a connected ecosystem where innovation, participation and community-driven learning can thrive.

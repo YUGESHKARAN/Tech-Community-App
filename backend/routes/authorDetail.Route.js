@@ -20,6 +20,7 @@ const {
   markMessagesRead,
   notificationAuthorDelete,
   notificationAuthorDeleteAll,
+  getAnnouncements,
   addAnnouncement,
   deleteAnnouncement,
   updateRole,
@@ -71,7 +72,7 @@ router.delete('/notification/delete', limiter, authenticateToken, notificationAu
 router.delete('/notification/deleteall', limiter, authenticateToken, notificationAuthorDeleteAll);
 
 // Protected admin/control endpoints
-// router.get("/getAllAnnouncemnet/:email",limiter, authenticateToken, getAllAnnouncements);
+router.get("/announcement/all", readLimiter, authenticateToken, getAnnouncements);
 router.post("/announcement/add", limiter, authenticateToken, upload.single('poster'), addAnnouncement);
 router.delete('/announcements/:announcementId', limiter, authenticateToken, deleteAnnouncement);
 router.delete('/deleteAnnouncements/:email', limiter, authenticateToken, deleteAllAnnouncements)
