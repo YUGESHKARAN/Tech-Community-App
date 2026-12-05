@@ -1300,6 +1300,41 @@ const resetPassword = async (req, res) => {
 const getUnreadCount = (messages = []) =>
   messages.filter((message) => message.isRead !== true).length;
 
+const getAnnouncements = async (req, res) => {
+  const { authorId, tenantId } = req.user || {};
+  if (!authorId || !tenantId) {
+    return res.status(401).json({ message: "Authenticated author required" });
+  }
+
+  try {
+    const author = await Author.findOne({ _id: authorId, tenantId })
+      .select("announcement")
+      .lean();
+    if (!author) {
+      return res.status(404).json({ message: "Author not found" });
+    }
+
+    const announcements = author.announcement || [];
+    const senderEmails = [...new Set(announcements.map((item) => item.authorEmail).filter(Boolean))];
+    const senders = senderEmails.length
+      ? await Author.find({ tenantId, email: { $in: senderEmails } })
+          .select("email profile")
+          .lean()
+      : [];
+    const profiles = new Map(senders.map((sender) => [sender.email, sender.profile || ""]));
+
+    return res.status(200).json({
+      announcements: announcements.map((item) => ({
+        ...item,
+        profile: profiles.get(item.authorEmail) || "",
+      })),
+    });
+  } catch (error) {
+    console.error("Error fetching announcements:", error);
+    return res.status(500).json({ message: "Server error" });
+  }
+};
+
 const notificationAuthor = async (req, res) => {
   const { email } = req.params;
   try {
@@ -2337,6 +2372,7 @@ module.exports = {
   markMessagesRead,
   notificationAuthorDelete,
   notificationAuthorDeleteAll,
+  getAnnouncements,
   addAnnouncement,
   deleteAnnouncement,
   updateRole,
