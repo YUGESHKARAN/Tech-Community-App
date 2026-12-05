@@ -9,6 +9,7 @@ const judgingCtrl    = require("../controllers/events/judging.Controller");
 const manageCtrl     = require("../controllers/events/eventManage.Controller");
 const partnerCtrl    = require("../controllers/events/partner.Controller");
 const mediaCtrl      = require("../controllers/events/media.Controller");
+const coverReconciliationCtrl = require("../controllers/events/coverReconciliation.Controller");
 
 const { limiter, readLimiter } = require("../middleware/rateLimitter");
 const authenticateToken        = require("../middleware/authMiddleware");
@@ -27,6 +28,8 @@ const judgeOrAuth = (req, res, next) =>
 // ── events ───────────────────────────────────────────────────────────────────
 router.get("/events", readLimiter, authenticateToken, eventCtrl.listEvents);
 router.post("/events", limiter, authenticateToken, requireAdmin, eventCtrl.createEvent);
+router.post("/events/cover-upload", limiter, authenticateToken, requireAdmin, mediaCtrl.createCoverUpload);
+router.get("/events/cover-reconcile", coverReconciliationCtrl.reconcileCovers);
 router.get("/events/me/invites", readLimiter, authenticateToken, manageCtrl.listMyInvites);
 router.get("/events/teams/:teamId", readLimiter, authenticateToken, manageCtrl.getTeam);
 router.get("/events/:eventId", readLimiter, authenticateToken, eventCtrl.getEvent);

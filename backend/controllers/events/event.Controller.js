@@ -1,14 +1,19 @@
 
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 const { Event, EVENT_CATEGORIES, EVENT_STATUS_FIELDS } = require('../../models/events/event');
+const { assertCoverExists } = require('./media.Controller');
+const EventCoverReservation = require('../../models/events/eventCoverReservation');
+const { finalizeCoverTag } = require('../../utils/events/coverTagReconciliation');
 const EventPartner = require('../../models/events/eventPartner');
 const EventRegistration = require('../../models/events/eventRegistration');
 const {Author} = require('../../models/blogAuthorSchema');
 const { buildNotificationUrl } = require('../../models/services/notificationSchema');
-const { redisClient } = require('../../middleware/redis'); // adjust to your redis module
+const redisClient = require('../../middleware/redis');
 const {
   httpError,
   sendError,
+  runTransaction,
   resolveAuthor,
   loadEvent,
   assertOrganizer,
@@ -22,7 +27,7 @@ const LIST_CACHE_TTL = 60; // seconds
 // Fields an organizer may change through PATCH. Status, counters, cancel
 // fields and organizers are never editable here.
 const EDITABLE = [
-  'title', 'overview', 'category', 'themes', 'prizes', 'eligibility', 'rules',
+  'title', 'tagline', 'venue', 'overview', 'category', 'themes', 'prizes', 'eligibility', 'rules',
   'faqs', 'support', 'coverKey', 'capacity', 'rubric', 'pointsPolicy',
   'schedule', 'participation',
 ];
@@ -52,11 +57,18 @@ const createEvent = async (req, res) => {
     const me = await resolveAuthor(req);
     const body = req.body || {};
     if (!EVENT_CATEGORIES.includes(body.category)) throw httpError(400, 'Invalid category');
+    if (typeof body._id !== 'string' || !/^[0-9a-f]{24}$/.test(body._id) || !mongoose.isValidObjectId(body._id)) {
+      throw httpError(400, 'A valid reserved event id is required');
+    }
+    await assertCoverExists(body._id, body.coverKey, { create: true });
 
-    const event = await Event.create({
+    const data = {
+      _id: body._id,
       tenantId: req.user.tenantId,
       slug: await uniqueSlug(body.title, req.user.tenantId),
       title: body.title,
+      tagline: body.tagline,
+      venue: body.venue,
       overview: body.overview,
       category: body.category,
       // themeRevealAt defaults to the creation time unless the organizer sets one
@@ -70,14 +82,42 @@ const createEvent = async (req, res) => {
       faqs: body.faqs,
       support: body.support,
       coverKey: body.coverKey,
+      coverTagPendingKey: body.coverKey,
       rubric: body.rubric || [],
       pointsPolicy: body.pointsPolicy,
       organizers: [{ authorId: me._id, role: 'owner' }],
       createdBy: me._id,
+    };
+
+    const event = await runTransaction(async (session) => {
+      const reservation = await EventCoverReservation.findOneAndUpdate(
+        {
+          _id: body._id,
+          tenantId: req.user.tenantId,
+          key: body.coverKey,
+          reservedBy: me._id,
+          used: false,
+          expiresAt: { $gt: new Date() },
+        },
+        { $set: { used: true } },
+        { new: true, session }
+      );
+      if (!reservation) throw httpError(409, 'Cover reservation is invalid, expired or already used');
+      const [created] = await Event.create([data], { session });
+      return created;
     });
 
     await bumpEventsCache(event.tenantId);
-    return res.status(201).json({ event });
+    let coverTagPending = false;
+    try {
+      await finalizeCoverTag(event._id, body.coverKey);
+    } catch (err) {
+      coverTagPending = true;
+      console.error('Cover tag commit failed for event', String(event._id), err.message);
+    }
+    const payload = event.toObject();
+    delete payload.coverTagPendingKey;
+    return res.status(201).json({ event: payload, coverTagPending });
   } catch (err) {
     return sendError(res, err, 'createEvent');
   }
@@ -107,7 +147,7 @@ const listEvents = async (req, res) => {
 
     if (!events) {
       events = await Event.find({ tenantId })
-        .select([...EVENT_STATUS_FIELDS, 'title', 'slug', 'category', 'participation', 'counters', 'coverKey'].join(' '))
+        .select([...EVENT_STATUS_FIELDS, 'title', 'tagline', 'venue', 'slug', 'category', 'participation', 'counters', 'coverKey'].join(' '))
         .sort({ 'schedule.eventStartsAt': -1 })
         .limit(200)
         .lean();
@@ -144,14 +184,15 @@ const getEvent = async (req, res) => {
       .populate('partnerId', 'name logoKey website')
       .lean();
 
-    const isOrganizer = event.organizers.some((o) => String(o.authorId) === String(me._id));
+    const viewerOrganizerRole = event.organizers.find((o) => String(o.authorId) === String(me._id))?.role || null;
     const revealed = Event.themesVisible(event);
 
     const payload = { ...event.toObject(), status: Event.computeStatus(event) };
+    payload.viewerOrganizerRole = viewerOrganizerRole;
     payload.themeRevealAt = Event.themeRevealDate(event);
     payload.themesRevealed = revealed;
     // Participants don't see themes until the reveal time. Organizers always do.
-    if (!revealed && !isOrganizer) payload.themes = [];
+    if (!revealed && !viewerOrganizerRole) payload.themes = [];
 
     return res.status(200).json({ event: payload, partners });
   } catch (err) {
@@ -200,6 +241,9 @@ const updateEvent = async (req, res) => {
     // rubric is frozen once judging starts
     if (body.rubric && event.rubricLockedAt) {
       throw httpError(409, 'Rubric is locked once judging has started');
+    }
+    if (body.coverKey !== undefined) {
+      await assertCoverExists(event._id, body.coverKey);
     }
 
     for (const key of keys) event.set(key, body[key]);
