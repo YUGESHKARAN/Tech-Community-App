@@ -2,7 +2,7 @@ import axiosInstance from "../instances/Axiosinstances";
 import { MOCK_EVENTS } from "../data/mockEvents";
 
 // Flip to false once the /bytes/manage/events endpoints are live.
-const USE_MOCK = true;
+export const USE_MOCK = true;
 const BASE = "/bytes/manage/events";
 
 const ME = "me";
@@ -19,6 +19,16 @@ export const apiError = (err) =>
 const real = {
   getEvent: async (id) => (await axiosInstance.get(`${BASE}/${id}`)).data,
   getViewerRole: async () => (await axiosInstance.get(`${BASE}/me/role`)).data,
+  createCoverUpload: async (contentType) =>
+    (await axiosInstance.post(`${BASE}/cover-upload`, { contentType })).data,
+  createEventUpload: async (id, kind, contentType) =>
+    (await axiosInstance.post(`${BASE}/${id}/uploads`, { kind, contentType })).data,
+  uploadPresignedFile: async (url, file, headers) => {
+    const response = await fetch(url, { method: "PUT", headers, body: file });
+    if (!response.ok) throw new Error(`Upload failed (${response.status})`);
+  },
+  createEvent: async (event) => (await axiosInstance.post(BASE, event)).data,
+  updateEvent: async (id, event) => (await axiosInstance.patch(`${BASE}/${id}`, event)).data,
   getMyStatus: async (id) => (await axiosInstance.get(`${BASE}/${id}/me`)).data,
   getResults: async (id) => (await axiosInstance.get(`${BASE}/${id}/results`)).data,
   register: (id) => axiosInstance.post(`${BASE}/${id}/register`),
@@ -170,12 +180,40 @@ const mockApi = {
   getEvent: async (id) => {
     seed();
     await wait();
-    return { event: enrich(findEvent(id)), partners: MOCK_PARTNERS };
+    return {
+      event: { ...enrich(findEvent(id)), viewerOrganizerRole: null },
+      partners: MOCK_PARTNERS,
+    };
   },
 
   getViewerRole: async () => {
     await wait();
-    return { role: "admin", impersonating: false };
+    return { role: null, impersonating: false };
+  },
+
+  createCoverUpload: async () => {
+    await wait();
+    fail(503, "Event creation is not available in mock mode");
+  },
+
+  createEventUpload: async () => {
+    await wait();
+    fail(503, "Event uploads are not available in mock mode");
+  },
+
+  uploadPresignedFile: async () => {
+    await wait();
+    fail(503, "Event uploads are not available in mock mode");
+  },
+
+  createEvent: async () => {
+    await wait();
+    fail(503, "Event creation is not available in mock mode");
+  },
+
+  updateEvent: async () => {
+    await wait();
+    fail(503, "Event editing is not available in mock mode");
   },
 
   getMyStatus: async (id) => {

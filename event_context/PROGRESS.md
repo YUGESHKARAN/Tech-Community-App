@@ -108,7 +108,7 @@ Screen numbers are the build order. Screen 4 is next and is the first screen tha
 These must be done, as separate backend steps, before Screen 4 can save. Mark each done when it is in the codebase.
 
 - [x] **P1. Viewer organiser role:** `getEvent` returns response-only `event.viewerOrganizerRole` (`owner` | `co_organizer` | null).
-- [ ] **P2. Viewer admin flag:** approved caller-only `GET /bytes/manage/events/me/role` is not implemented. Do not use `GET /blog/author/:email`.
+- [x] **P2. Viewer admin flag:** approved caller-only `GET /bytes/manage/events/me/role` returns `{ role, impersonating }` (commit `ceb391139ac2050e98fa481a40167f790837e421`). Do not use `GET /blog/author/:email`.
 - [x] **P3. Event text fields:** optional `tagline` and `venue` are trimmed strings with a 200-character maximum and empty defaults in the model, create, and update.
 - [ ] **P4. Cover on create (in progress):** the admin-only upload endpoint returns `{ eventId, uploadUrl, key, headers }` and stores a 24-hour reservation. Send the returned headers with the S3 PUT, then create using the ID and key. A transaction consumes the reservation; pending-to-committed tagging has a daily protected retry. The user reports production `hello` returned a `setName`, so replica-set transaction support is satisfied in principle; no production write test was performed. Deployment still requires approval. Configure and verify the cron secret, Healthchecks.io alerting, S3 CORS and real S3 behavior before enabling the seven-day pending-only lifecycle rule.
 - [x] **P5. Cover on edit:** use existing `createUpload` (`kind: cover`), then PATCH `coverKey`; the server checks the event prefix and S3 object.

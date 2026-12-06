@@ -6,10 +6,10 @@ Read this file at the start of every run. It holds the rules that apply to every
 
 Touch only these paths:
 
-- `frontend/src/pages/events/**`
+- `frontend/src/Pages/event/**`
 - `frontend/src/components/event/**` (singular "event" is the current folder)
 - `frontend/src/hooks/event/**`
-- `frontend/src/services/eventsApi.js`
+- `frontend/src/api/eventsApi.js`
 - `frontend/src/data/mockEvents.js`
 - `frontend/src/utils/event/**`
 - `models/events/**`, `controllers/events/**`, `routes/events.routes.js`, `utils/events/**` (backend only if a screen truly needs it; say so and ask first)
@@ -25,7 +25,7 @@ If a change is needed outside scope, stop and ask.
 Before writing code, read these files and copy their patterns. Do not invent new ones.
 
 - `CreateCommunity.jsx`, `EditCommunity.jsx`: create and edit form state, validation, submit, server errors, navigation after success.
-- `services/eventsApi.js`: the API layer. It imports the shared axios instance from `../instances/Axiosinstances`. Do not create a second HTTP client, and do not add auth or tenant headers by hand.
+- `api/eventsApi.js`: the API layer. It imports the shared axios instance from `../instances/Axiosinstances`. Do not create a second HTTP client, and do not add auth or tenant headers by hand.
 - `hooks/useContributions.js` and `hooks/event/useEventDetail.js`: hook return shape `{ data, loading, error, busy, actions }`.
 - Icons: `react-icons/tb` named imports only. Verify each name exists before using it. Known to exist: `TbBuilding`, `TbAward`, `TbUsers`, `TbCalendarEvent`, `TbMail`, `TbCheck`, `TbChevronDown`, `TbArrowsSort`, `TbFilter`, `TbMenu2`, `TbX`. `TbHandshake` does NOT exist.
 - Layout: every event page is wrapped in `<EventsShell>` (`components/event/EventsShell.jsx`). Do not render the NavBar directly on event pages.
@@ -46,7 +46,7 @@ In the first report, name the existing file each new pattern was copied from. If
 
 ## 4. Data access
 
-- Reads and writes go through `services/eventsApi.js`, which exports `eventsApi`. It is the mock object when `USE_MOCK` is true and the real object when false.
+- Reads and writes go through `api/eventsApi.js`, which exports `eventsApi`. It is the mock object when `USE_MOCK` is true and the real object when false.
 - Every new method goes into BOTH the mock and the real object, with the same name and return shape.
 - Mock data must match the backend response shape. When the shape changes, update `mockEvents.js` and `enrich()` in `eventsApi.js` together.
 - Pages never call axios directly. Hooks own loading, error, and busy state.
@@ -94,7 +94,7 @@ The create response includes `coverTagPending`; when true, the event was created
 - **Co-organiser** (`co_organizer`) is invited by the owner. Co-organisers and the owner can edit the event.
 - Nobody else can edit an event. Other admins and other users get a 403 from the server.
 - Note: the server currently lets co-organisers do more than edit: cancel the event, manage judges, media, event partners, and publish results. Check this against the product rule before building those screens.
-- `getEvent` returns `event.viewerOrganizerRole` (`owner`, `co_organizer`, or null). Do not guess it from `isOrganizer` alone. The approved caller-only role endpoint is not yet implemented. Do not use `GET /blog/author/:email` for Screen 4. Server authorization remains authoritative.
+- `getEvent` returns `event.viewerOrganizerRole` (`owner`, `co_organizer`, or null). Do not guess it from `isOrganizer` alone. The caller-only `GET /events/me/role` endpoint returns `{ role, impersonating }`, and `useEventsViewer` calls it. Do not use `GET /blog/author/:email` for Screen 4. Server authorization remains authoritative.
 
 **Capacity:** expose only `capacity.maxParticipants`. `capacity.maxTeams` is validated by the model but is not enforced during team creation.
 
