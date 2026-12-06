@@ -24,6 +24,12 @@ const {
 
 const LIST_CACHE_TTL = 60; // seconds
 
+const getViewerRole = (req, res) =>
+  res.status(200).json({
+    role: req.user.role,
+    impersonating: Boolean(req.isImpersonation),
+  });
+
 // Fields an organizer may change through PATCH. Status, counters, cancel
 // fields and organizers are never editable here.
 const EDITABLE = [
@@ -357,6 +363,7 @@ const removeOrganizer = async (req, res) => {
 
 module.exports = {
   createEvent,
+  getViewerRole,
   listEvents,
   getEvent,
   updateEvent,

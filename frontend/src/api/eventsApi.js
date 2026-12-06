@@ -18,6 +18,7 @@ export const apiError = (err) =>
 
 const real = {
   getEvent: async (id) => (await axiosInstance.get(`${BASE}/${id}`)).data,
+  getViewerRole: async () => (await axiosInstance.get(`${BASE}/me/role`)).data,
   getMyStatus: async (id) => (await axiosInstance.get(`${BASE}/${id}/me`)).data,
   getResults: async (id) => (await axiosInstance.get(`${BASE}/${id}/results`)).data,
   register: (id) => axiosInstance.post(`${BASE}/${id}/register`),
@@ -170,6 +171,11 @@ const mockApi = {
     seed();
     await wait();
     return { event: enrich(findEvent(id)), partners: MOCK_PARTNERS };
+  },
+
+  getViewerRole: async () => {
+    await wait();
+    return { role: "admin", impersonating: false };
   },
 
   getMyStatus: async (id) => {

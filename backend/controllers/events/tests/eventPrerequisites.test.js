@@ -33,8 +33,70 @@ require.cache[signerPath] = {
 const { Event } = require('../../../models/events/event');
 const EventCoverReservation = require('../../../models/events/eventCoverReservation');
 const EventPartner = require('../../../models/events/eventPartner');
-const { createEvent, listEvents, getEvent, updateEvent } = require('../event.Controller');
+const { createEvent, getViewerRole, listEvents, getEvent, updateEvent } = require('../event.Controller');
 const { createCoverUpload, createUpload } = require('../media.Controller');
+
+test('viewer role route authenticates and is registered before the event parameter route', () => {
+  const router = require('../../../routes/events.Route');
+  const roleIndex = router.stack.findIndex((layer) => layer.route?.path === '/events/me/role');
+  const eventIndex = router.stack.findIndex((layer) => layer.route?.path === '/events/:eventId');
+  const route = router.stack[roleIndex]?.route;
+
+  assert.ok(roleIndex >= 0);
+  assert.ok(eventIndex >= 0);
+  assert.ok(roleIndex < eventIndex);
+  assert.ok(route.methods.get);
+  assert.ok(route.stack.some((layer) => layer.handle === require('../../../middleware/authMiddleware')));
+  assert.equal(route.stack.at(-1).handle, getViewerRole);
+});
+
+test('viewer role handler returns only role and impersonation status', () => {
+  const res = response();
+  getViewerRole({ user: { role: 'admin', email: 'private@example.test' }, isImpersonation: true }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.data, { role: 'admin', impersonating: true });
+});
+
+test('event write routes guard impersonated sessions except judge-token redemption', () => {
+  const router = require('../../../routes/events.Route');
+  const writeMethods = new Set(['post', 'put', 'patch', 'delete']);
+  const writeRoutes = router.stack
+    .filter((layer) => layer.route && Object.keys(layer.route.methods).some((method) => writeMethods.has(method)))
+    .filter((layer) => layer.route.path !== '/events/judge/redeem');
+
+  assert.ok(writeRoutes.length > 0);
+  for (const layer of writeRoutes) {
+    assert.ok(
+      layer.route.stack.some((handler) => handler.handle.name === 'eventWriteGuard'),
+      `Missing impersonation write guard on ${Object.keys(layer.route.methods).join(',')} ${layer.route.path}`
+    );
+  }
+
+  const guard = writeRoutes[0].route.stack.find((handler) => handler.handle.name === 'eventWriteGuard').handle;
+  const blocked = response();
+  let blockedNext = false;
+  guard({ isImpersonation: true }, blocked, () => { blockedNext = true; });
+  assert.equal(blocked.statusCode, 403);
+  assert.equal(blockedNext, false);
+
+  const allowed = response();
+  let allowedNext = false;
+  guard({ isImpersonation: false }, allowed, () => { allowedNext = true; });
+  assert.equal(allowedNext, true);
+});
+
+test('authentication middleware rejects viewer-role requests without a token', async () => {
+  const authenticateToken = require('../../../middleware/authMiddleware');
+  const res = response();
+  let nextCalled = false;
+
+  await authenticateToken({ headers: {} }, res, () => { nextCalled = true; });
+
+  assert.equal(res.statusCode, 401);
+  assert.deepEqual(res.data, { error: 'TOKEN_EXPIRED', message: 'Token expired' });
+  assert.equal(nextCalled, false);
+});
 
 test('cover reservation route requires authentication and admin authorization', () => {
   const router = require('../../../routes/events.Route');
