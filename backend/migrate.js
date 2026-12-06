@@ -1,3 +1,5 @@
+// WARNING: The commented migration examples bypass db.js and its preview safety guard.
+// Before using any of them, replace their direct database connection with the shared db.js helper.
 // // migrate.js — run this ONCE with: node migrate.js
 // require('dotenv').config();
 // const mongoose = require('mongoose');
