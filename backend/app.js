@@ -24,7 +24,8 @@ const corsOptions = {
     "https://www.bytesbase.tech",
     "https://blog-frontend-teal-ten.vercel.app",
     "http://localhost:5173",
-    "http://localhost:3000" // Add if you test locally
+    "http://localhost:3000", // Add if you test locally
+    "https://tech-community-frontend-git-dev-tec-26c1cd-neoteric-ps-projects.vercel.app"
   ],
   methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
   credentials: true,

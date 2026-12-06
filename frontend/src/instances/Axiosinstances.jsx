@@ -10,7 +10,7 @@ import {
 
 const axiosInstance = axios.create({
   // baseURL: 'http://localhost:3000/',
-  baseURL: 'https://node-blog-app-seven.vercel.app/',
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'https://node-blog-app-seven.vercel.app/',
 });
 
 // Request Interceptor

@@ -9,6 +9,12 @@
       }
     }
   ],
+  "crons": [
+    {
+      "path": "/bytes/manage/events/cover-reconcile",
+      "schedule": "0 0 * * *"
+    }
+  ],
   "routes": [
     {
       "src": "/(.*)",

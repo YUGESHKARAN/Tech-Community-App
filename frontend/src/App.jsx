@@ -44,6 +44,9 @@ import DirectorTeamPage from "./Pages/director/DirectorTeamPage.jsx";
 import EventsBrowsePage from "./Pages/event/EventsBrowsePage.jsx";
 import EventDetailPage from "./Pages/event/EventDetailPage.jsx";
 import EventsSectionPage from "./Pages/event/EventsSectionPage.jsx";
+import { USE_MOCK } from "./api/eventsApi";
+import ManageEventCreatePage from "./Pages/event/ManageEventCreatePage.jsx";
+import ManageEventEditPage from "./Pages/event/ManageEventEditPage.jsx";
 function App() {
   // Updated route definitions
 const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
@@ -272,6 +275,22 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
               <Route path="/events/my/past" element={<EventsSectionPage title="Past events" />} />
               <Route path="/events/judging" element={<EventsSectionPage title="Judging queue" />} />
               <Route path="/events/results" element={<EventsSectionPage title="Results" />} />
+              {USE_MOCK ? (
+                <Route
+                  path="/manage/events/*"
+                  element={
+                    <EventsSectionPage
+                      title="Not available"
+                      description="Create and edit events are unavailable while event data is mocked."
+                    />
+                  }
+                />
+              ) : (
+                <>
+                  <Route path="/manage/events/new" element={<ManageEventCreatePage />} />
+                  <Route path="/manage/events/:eventId/edit" element={<ManageEventEditPage />} />
+                </>
+              )}
               <Route path="/manage/events" element={<EventsSectionPage title="Manage events" />} />
               <Route path="/manage/partners" element={<EventsSectionPage title="Partners" />} />
 

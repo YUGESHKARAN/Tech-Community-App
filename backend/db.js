@@ -1,8 +1,34 @@
 
 const mongoose = require("mongoose");
+const { MongoClient } = require("mongodb");
 const dns = require("dns");
 const dotenv   = require("dotenv");
 dotenv.config();
+
+const isPreview = process.env.VERCEL_ENV === "preview";
+
+function getMongoUrl() {
+  const uri = process.env.MONGODB_URL;
+  if (!uri) {
+    throw new Error("MONGODB_URL environment variable is not set");
+  }
+  if (isPreview) {
+    let options;
+    try {
+      options = new MongoClient(uri).options;
+    } catch {
+      throw new Error("MONGODB_URL is not a valid MongoDB connection string");
+    }
+    const hosts = options.srvHost ? [options.srvHost] : options.hosts.map(host => host.host);
+    if (hosts.some(host => host.toLowerCase().replace(/\.$/, "") === "blog.adtwl.mongodb.net")) {
+      throw new Error("MONGODB_URL must not point to the production database host in preview");
+    }
+  }
+  return uri;
+}
+
+if (isPreview) getMongoUrl();
+console.log("Database configuration: MONGODB_URL");
 
 if (process.env.NODE_ENV === "development") {
   // dns.setServers(["8.8.8.8", "8.8.4.4"]);
@@ -18,9 +44,7 @@ if (dnsServers.length > 0) {
 }
 
 const connectToDatabase = async (retries = 3) => {
-  if (!process.env.MONGODB_URL) {
-    throw new Error("MONGODB_URL environment variable is not set");
-  }
+  const uri = getMongoUrl();
 
   if (mongoose.connection.readyState === 1) return;
 
@@ -35,7 +59,7 @@ const connectToDatabase = async (retries = 3) => {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       console.log(`DB connect attempt ${attempt}/${retries}`);
-      await mongoose.connect(process.env.MONGODB_URL, {
+      await mongoose.connect(uri, {
         maxPoolSize:              10,
         serverSelectionTimeoutMS: 15000,
         socketTimeoutMS:          60000,

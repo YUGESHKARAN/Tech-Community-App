@@ -1,9 +1,11 @@
 const crypto = require('crypto');
-const { S3Client, PutObjectCommand, HeadObjectCommand } = require('@aws-sdk/client-s3');
+const mongoose = require('mongoose');
+const { S3Client, PutObjectCommand, HeadObjectCommand, PutObjectTaggingCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const EventMedia = require('../../models/events/eventMedia');
 const Team = require('../../models/events/team');
 const {Event} = require('../../models/events/event');
+const EventCoverReservation = require('../../models/events/eventCoverReservation');
 const {
   httpError,
   sendError,
@@ -15,6 +17,8 @@ const {
 const BUCKET = process.env.S3_BUCKET || 'open-access-blog-image';
 const s3 = new S3Client({ region: process.env.AWS_REGION || 'us-east-1' });
 const URL_TTL_SECONDS = 300;
+const RESERVATION_TTL_MS = 24 * 60 * 60 * 1000;
+const COVER_TAG = 'cover-status';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
@@ -24,6 +28,67 @@ const KINDS = {
   cover:        { types: IMAGE_TYPES,           who: 'organizer' },
   media:        { types: IMAGE_TYPES,           who: 'organizer' },
   presentation: { types: ['application/pdf'],   who: 'lead' },
+};
+
+async function assertCoverExists(eventId, key, { create = false } = {}) {
+  const prefix = `events/${eventId}/${create ? 'cover/' : ''}`;
+  if (typeof key !== 'string' || !key.startsWith(prefix) || key.length === prefix.length) {
+    throw httpError(400, 'A valid cover key for this event is required');
+  }
+  try {
+    await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: key }));
+  } catch (err) {
+    if (err.name === 'NotFound' || err.name === 'NoSuchKey' || err.$metadata?.httpStatusCode === 404) {
+      throw httpError(409, 'Cover upload was not found');
+    }
+    throw err;
+  }
+}
+
+async function commitCoverTag(key) {
+  await s3.send(new PutObjectTaggingCommand({
+    Bucket: BUCKET,
+    Key: key,
+    Tagging: { TagSet: [{ Key: COVER_TAG, Value: 'committed' }] },
+  }));
+}
+
+// POST /events/cover-upload (admin only): no event is created yet.
+const createCoverUpload = async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') throw httpError(403, 'Only admins can create events');
+    const me = await resolveAuthor(req);
+    const { contentType } = req.body || {};
+    if (!IMAGE_TYPES.includes(contentType)) throw httpError(400, 'Unsupported file type for this upload');
+
+    const eventId = new mongoose.Types.ObjectId().toString();
+    const key = `events/${eventId}/cover/${crypto.randomUUID()}.${EXT[contentType]}`;
+    const uploadUrl = await getSignedUrl(
+      s3,
+      new PutObjectCommand({
+        Bucket: BUCKET, Key: key, ContentType: contentType,
+        IfNoneMatch: '*', Tagging: `${COVER_TAG}=pending`,
+      }),
+      {
+        expiresIn: URL_TTL_SECONDS,
+        signableHeaders: new Set(['content-type', 'if-none-match']),
+        unhoistableHeaders: new Set(['x-amz-tagging']),
+      }
+    );
+    await EventCoverReservation.create({
+      _id: eventId,
+      tenantId: req.user.tenantId,
+      key,
+      reservedBy: me._id,
+      expiresAt: new Date(Date.now() + RESERVATION_TTL_MS),
+    });
+    return res.status(201).json({
+      eventId, uploadUrl, key,
+      headers: { 'Content-Type': contentType, 'If-None-Match': '*', 'x-amz-tagging': `${COVER_TAG}=pending` },
+    });
+  } catch (err) {
+    return sendError(res, err, 'createCoverUpload');
+  }
 };
 
 // POST /events/:eventId/uploads
@@ -163,4 +228,4 @@ const deleteMedia = async (req, res) => {
   }
 };
 
-module.exports = { createUpload, confirmMedia, listMedia, updateMedia, deleteMedia };
+module.exports = { createCoverUpload, assertCoverExists, commitCoverTag, createUpload, confirmMedia, listMedia, updateMedia, deleteMedia };

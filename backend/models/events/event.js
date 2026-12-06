@@ -183,6 +183,8 @@ const eventSchema = new mongoose.Schema(
 
     slug:     { type: String, required: true, lowercase: true, trim: true, maxlength: 120 },
     title:    { type: String, required: true, trim: true, maxlength: 200 },
+    tagline:  { type: String, trim: true, maxlength: 200, default: '' },
+    venue:    { type: String, trim: true, maxlength: 200, default: '' },
     overview: { type: String, required: true, trim: true, maxlength: 5000 },
 
     category: { type: String, enum: EVENT_CATEGORIES, required: true },
@@ -198,6 +200,7 @@ const eventSchema = new mongoose.Schema(
     faqs:         { type: [faqSchema], default: [], validate: [(v) => v.length <= 20, 'max 20 faqs'] },
     support:      { type: supportSchema, default: () => ({}) },
     coverKey:     { type: String, default: null }, // S3 key
+    coverTagPendingKey: { type: String, default: null, select: false },
 
     // scoring
     rubric:       { type: [rubricCriterionSchema], default: [] },
