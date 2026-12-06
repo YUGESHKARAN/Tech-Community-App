@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
-import axiosInstance from "../../instances/Axiosinstances";
-import { MOCK_EVENTS } from "../../data/mockEvents";
-
-// Flip to false once GET /bytes/manage/events is live.
-const USE_MOCK = true;
+import { eventsApi } from "../../api/eventsApi";
 
 /**
  * Loads the events list for the browse page.
@@ -21,14 +17,7 @@ export default function useEventsBrowse() {
       setLoading(true);
       setError(null);
       try {
-        let list;
-        if (USE_MOCK) {
-          await new Promise((r) => setTimeout(r, 250));
-          list = MOCK_EVENTS;
-        } else {
-          const { data } = await axiosInstance.get("/bytes/manage/events");
-          list = Array.isArray(data) ? data : data.events || [];
-        }
+        const list = await eventsApi.getEvents();
         if (!cancelled) setEvents(list);
       } catch (err) {
         if (!cancelled) {

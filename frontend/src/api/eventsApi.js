@@ -18,6 +18,7 @@ export const apiError = (err) =>
 
 const real = {
   getEvent: async (id) => (await axiosInstance.get(`${BASE}/${id}`)).data,
+  getEvents: async () => (await axiosInstance.get(BASE)).data.events || [],
   getViewerRole: async () => (await axiosInstance.get(`${BASE}/me/role`)).data,
   createCoverUpload: async (contentType) =>
     (await axiosInstance.post(`${BASE}/cover-upload`, { contentType })).data,
@@ -184,6 +185,11 @@ const mockApi = {
       event: { ...enrich(findEvent(id)), viewerOrganizerRole: null },
       partners: MOCK_PARTNERS,
     };
+  },
+
+  getEvents: async () => {
+    await wait();
+    return MOCK_EVENTS;
   },
 
   getViewerRole: async () => {
