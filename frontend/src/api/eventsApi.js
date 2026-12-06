@@ -2,7 +2,7 @@ import axiosInstance from "../instances/Axiosinstances";
 import { MOCK_EVENTS } from "../data/mockEvents";
 
 // Flip to false once the /bytes/manage/events endpoints are live.
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 const BASE = "/bytes/manage/events";
 
 const ME = "me";
