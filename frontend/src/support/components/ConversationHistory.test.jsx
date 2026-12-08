@@ -159,7 +159,7 @@ describe("conversation history", () => {
   });
 
   it.each([
-    ["conflict", { response: { status: 409 } }, "Wait for the reply to finish or stop it"],
+    ["conflict", { response: { status: 409 } }, "This conversation is responding. Try again when it finishes."],
     ["network", new Error("offline"), "Could not delete. Try again."],
     ["rate limit", { response: { status: 429, data: { error: { code: "rate_limited" } }, headers: { "retry-after": "13" } } }, "You are sending messages too quickly. Try again in 13 seconds."],
     ["unauthorized", { response: { status: 401 } }, "Your chat session is invalid. Please try again later."],

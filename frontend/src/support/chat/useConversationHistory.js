@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { listConversations } from "../api/conversationAdapter";
 import { deleteConversation } from "../api/supportClient";
-import { getErrorMessage } from "../api/supportErrors";
+import { ACTIVE_STREAM_CONFLICT_MESSAGE, getErrorMessage } from "../api/supportErrors";
 
 export const STREAMING_DELETE_MESSAGE = "Wait for the reply to finish or stop it";
 
@@ -105,7 +105,7 @@ export function useConversationHistory({ conversationIdRef, streamingRef, stream
       if (session !== sessionRef.current) return false;
       const status = error?.response?.status ?? error?.status;
       const message = status === 409
-        ? STREAMING_DELETE_MESSAGE
+        ? ACTIVE_STREAM_CONFLICT_MESSAGE
         : status === 429 || status === 401 || status === 403
           ? getErrorMessage(error)
           : "Could not delete. Try again.";

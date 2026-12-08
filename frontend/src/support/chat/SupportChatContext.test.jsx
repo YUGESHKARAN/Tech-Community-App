@@ -9,13 +9,14 @@ import SupportWorkspace from "../SupportWorkspace";
 import { useSupportChat } from "./SupportChatContext";
 import { fetchConversation, streamChat } from "../api/supportClient";
 import { getConversation, listConversations } from "../api/conversationAdapter";
+import { getAuthToken } from "../../utils/authToken";
 
 vi.mock("../../AuthContext", () => ({
   useAuth: () => ({ isAuthenticated: true }),
 }));
 
 vi.mock("../../utils/authToken", () => ({
-  getAuthToken: () => null,
+  getAuthToken: vi.fn(() => null),
 }));
 
 vi.mock("../api/supportClient", () => ({
@@ -67,6 +68,7 @@ const renderInProvider = (ui) =>
 beforeEach(() => {
   sessionStorage.clear();
   vi.clearAllMocks();
+  getAuthToken.mockReturnValue(null);
   vi.stubGlobal("crypto", {
     ...window.crypto,
     randomUUID: vi.fn(() => `id-${Math.random()}`),
@@ -80,6 +82,38 @@ afterEach(() => {
 });
 
 describe("support chat state", () => {
+  it.each([
+    ["student", [
+      "how long does the signup code last?",
+      "who's allowed to create an event?",
+      "how do i bookmark a post to read later?",
+    ]],
+    ["coordinator", [
+      "how long is the registration code good for?",
+      "who can set up a new event?",
+      "where do i find posts i've saved?",
+      "can i make an announcement for my community?",
+    ]],
+    ["admin", [
+      "how do i see analytics?",
+      "what can i do in the Control Panel?",
+    ]],
+    ...["director", "super_director", "readonly_director"].map((role) => [role, [
+      "how long does tenant impersonation stay active?",
+      "what can i check in the Director console?",
+    ]]),
+    ...["unknown", "__proto__"].map((role) => [role, [
+      "how long does the signup code last?",
+      "who's allowed to create an event?",
+      "how do i bookmark a post to read later?",
+    ]]),
+  ])("shows exactly the starter questions for %s", (role, questions) => {
+    getAuthToken.mockReturnValue(`header.${btoa(JSON.stringify({ role }))}.signature`);
+    renderInProvider(<MessageList />);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(questions);
+    expect(screen.queryByText("Examples to be confirmed against published documents.")).not.toBeInTheDocument();
+  });
+
   it("sends a starter question as a regular message", async () => {
     streamChat.mockImplementation(async ({ onEvent }) => {
       onEvent({ type: "conversation", data: '{"conversation_id":"c-1"}' });
@@ -88,10 +122,10 @@ describe("support chat state", () => {
     });
 
     renderInProvider(<MessageList />);
-    fireEvent.click(screen.getByRole("button", { name: "Who can create an event?" }));
+    fireEvent.click(screen.getByRole("button", { name: "who's allowed to create an event?" }));
 
     await waitFor(() => expect(streamChat).toHaveBeenCalledOnce());
-    expect(streamChat.mock.calls[0][0].message).toBe("Who can create an event?");
+    expect(streamChat.mock.calls[0][0].message).toBe("who's allowed to create an event?");
     expect(streamChat.mock.calls[0][0].idempotencyKey).toBeTruthy();
     expect(await screen.findByText("Answer")).toBeInTheDocument();
     expect(sessionStorage.getItem("support_conversation_id")).toBe("c-1");
@@ -205,7 +239,7 @@ describe("support chat state", () => {
     const retry = await screen.findByRole("button", { name: "Retry" });
     await waitFor(() => expect(retry).toBeEnabled());
     fireEvent.click(retry);
-    expect(await screen.findByText("A reply is already in progress in this conversation.")).toBeInTheDocument();
+    expect(await screen.findByText("This conversation is responding. Try again when it finishes.")).toBeInTheDocument();
     expect(screen.getAllByText("Original question")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
   });
@@ -385,7 +419,7 @@ describe("support chat state", () => {
     const composer = screen.getByRole("textbox", { name: "Message Support" });
     fireEvent.change(composer, { target: { value: "Keep my question" } });
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-    expect(await screen.findByText("A reply is already in progress in this conversation.")).toBeInTheDocument();
+    expect(await screen.findByText("This conversation is responding. Try again when it finishes.")).toBeInTheDocument();
     await waitFor(() => expect(composer).toHaveValue("Keep my question"));
     expect(streamChat).toHaveBeenCalledOnce();
   });

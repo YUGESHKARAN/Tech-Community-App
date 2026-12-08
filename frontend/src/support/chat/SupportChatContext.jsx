@@ -13,7 +13,7 @@ import {
   getConversation,
 } from "../api/conversationAdapter";
 import { streamChat } from "../api/supportClient";
-import { getErrorMessage, SupportApiError } from "../api/supportErrors";
+import { ACTIVE_STREAM_CONFLICT_MESSAGE, getErrorMessage, SupportApiError } from "../api/supportErrors";
 import {
   applyMessageEvent,
   MESSAGE_PART_REGISTRY,
@@ -322,7 +322,7 @@ export const SupportChatProvider = ({ children }) => {
             : current.filter(
               (item) => item.id !== userMessageId && item.id !== assistantMessageId,
             ));
-          setSendError("A reply is already in progress in this conversation.");
+          setSendError(ACTIVE_STREAM_CONFLICT_MESSAGE);
           return "conflict";
         }
         const messageText = getErrorMessage(error);

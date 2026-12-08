@@ -1,3 +1,6 @@
+export const ACTIVE_STREAM_CONFLICT_MESSAGE =
+  "This conversation is responding. Try again when it finishes.";
+
 export class SupportApiError extends Error {
   constructor(code, message, status = null, retryAfter = null) {
     super(message || "Support request failed.");

@@ -4,7 +4,7 @@ import { CircleHelp } from "lucide-react";
 import PropTypes from "prop-types";
 import { AssistantParts } from "../chat/messageParts";
 import { useSupportChat } from "../chat/SupportChatContext";
-import { getStarterQuestions, STARTER_QUESTIONS_NOTE } from "../chat/starterQuestions";
+import { getStarterQuestions } from "../chat/starterQuestions";
 
 const AssistantMessage = ({ message, onRetry, retryDisabled }) => (
   <article className="max-w-[95%]">
@@ -43,7 +43,6 @@ export function EmptyState() {
       <p className="mt-2 text-sm text-slate-400">
         Ask about using BytesBase and its community features.
       </p>
-      <p className="mt-2 text-xs text-slate-500">{STARTER_QUESTIONS_NOTE}</p>
       <div className="mt-6 grid gap-2 sm:grid-cols-2">
         {questions.slice(0, 4).map((question) => (
           <button
