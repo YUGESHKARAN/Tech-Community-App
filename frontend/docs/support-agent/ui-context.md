@@ -72,13 +72,14 @@ Never rely on colour alone. Every chip carries its text label.
 - Every starter question must be answerable from the published documents. Keep the lists in one file, and keep a copy in `evals/` so the P1-13 evals check that each one retrieves a source and is not low confidence.
 - Examples to start from (replace with questions the documents answer): student and coordinator: "How long does the registration code last?", "How do I bookmark a post?", "Who can create an event?"; admin: "What can an admin do?", "How do I see analytics?"; director: "How long does a tenant impersonation session last?".
 
-**Answer text.** Answers are rendered as plain text. Line breaks and blank lines are kept, and lines starting with "- " are shown as a simple list. No HTML and no markdown library. The assistant prompt (P1-10, versioned) must tell the model to answer in short plain paragraphs and simple "- " lists, without markdown syntax such as asterisks, headings or backticks (see the proposed change in the progress tracker). Add a markdown renderer later only with approval.
+**Answer text.** Render a safe minimal markdown subset: bold, italic using single-asterisk emphasis, line breaks, and ordered and unordered lists. Do not render HTML. No prompt change or new eval baseline is required for this decision.
 
 **Components.** `SupportPanel`, `SupportWorkspace`, `ConversationList`, `EmptyState` (with `StarterQuestions`), `MessageList`, `UserMessage`, `AssistantMessage` (streamed), `SourcesList`, `ToolStatusLine`, `DraftTicketCard`, `SimilarTicketsList`, `Composer`, `EscalationBanner`, `ErrorBanner`, `MyTicketsView`, `TicketDetailDrawer`.
 
 **Streaming behaviour.**
 - Chat transport using axios (not EventSource, because the request is a POST, and not bare fetch). Use a dedicated axios instance for the support API with the axios fetch adapter (`adapter: 'fetch'`, `responseType: 'stream'`, axios 1.7 or later) so the response body is a ReadableStream. If the repo's axios is older, use XHR `onDownloadProgress` and parse only the newly added text. Handle abort via AbortController `signal`, retry on network drop with a visible "reconnect" action (never auto-resend), and parse the SSE events from contracts section 3, including frames split across chunks. Non-2xx responses under `responseType: 'stream'` arrive as a stream: read it to text and parse the contracts section 13 error JSON before mapping. Read Retry-After from `error.response.headers`.
 - Append `token` text as it arrives. Show `tool_status` as one muted line that is replaced by the next one and removed on `done`. Mapping: `kb_search` "Searching documentation", `feature_lookup` "Checking features", `find_similar_tickets` "Checking similar tickets", `my_tickets` "Looking up your tickets", `draft_ticket` "Preparing a draft", `update_draft` "Updating the draft", `escalate` "Contacting a maintainer".
+- If matching active content is restricted to a higher role, render the assistant's role-level refusal as a normal answer, not an error. The stream ends with `done` and has no `sources`; never display restricted document text, titles or IDs.
 - A Stop button aborts the request. The partial answer stays visible and is marked as stopped.
 - Never auto-resend a message after a dropped stream, because a draft may already exist. Show a "Reconnect" action that reloads the conversation instead.
 - Sources appear collapsed under the answer ("Sources (n)"). Each shows title, a scope label ("Platform" or "Your university") and the page.
@@ -131,7 +132,7 @@ One screen area with two tabs for the director, **Documents** and **Feature spec
 - Import: drop one or more `.md` files, run a dry run, show a per-file result list (ok or the errors with line context), then confirm the import. Export downloads the markdown file.
 
 **Preview panel (director)**
-- Violet AI-surface styling, because it is the assistant talking. Side panel opened from a staged version: a role selector (student, coordinator, admin, director) and, for tenant content, a tenant selector; a message box; streamed answer with sources. Sources that came from the previewed version carry a "Staged version" chip.
+- Violet AI-surface styling, because it is the assistant talking. Side panel opened from a staged version: a role selector (student, coordinator, admin, director, super_director, readonly_director) and, for tenant content, a tenant selector; a message box; streamed answer with sources. Sources that came from the previewed version carry a "Staged version" chip.
 - A banner states "Preview: nothing is saved and nothing is sent."
 
 ## 8. States every screen must handle
@@ -158,7 +159,7 @@ Copy is plain and short. No exclamation marks, no emoji, no humour.
 - Do not store chat messages, ticket text or draft content in localStorage or sessionStorage. The current `conversation_id` may be kept in sessionStorage.
 - The client never sends `tenant_id`, `user_id` or `role` to the support endpoints. They come from the token.
 - All support calls go directly to the support API base URL from the frontend's environment config (one domain, paths under `/v1/...`). Send `Authorization: Bearer <token>` taken from the existing auth cookie. Never send `tenant_id`, `user_id` or `role`.
-- On `401` follow the app's existing expired-session flow (there is no refresh token). On `429` read `Retry-After` and show the rate-limited message with the wait time.
+- On `401` the widget shows "Your chat session is invalid" and does not run the platform expired-session flow, because an Agent API `401` can come from a `JWT_SECRET` mismatch or a chat-specific problem while the platform session is still valid. On `429` read `Retry-After` and show the rate-limited message with the wait time.
 
 ## 10. Accessibility and responsiveness
 

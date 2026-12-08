@@ -4,7 +4,21 @@ Single source of truth shared by all phases. If a phase spec disagrees with this
 
 ## 1. Roles
 
-`student`, `coordinator`, `admin` (tenant admin), `director` (platform maintainer, can act across tenants).
+`student`, `coordinator`, `admin` (tenant admin), and the platform roles `super_director`,
+`director`, `readonly_director`. Director roles are distinct identities for authorization and audit.
+Ticket approval and auto-approval policies for the two new roles remain undecided; no such
+permissions are granted by this change.
+
+Knowledge audience expansion is explicit: `super_director` reads `director` and
+`super_director`; `director` reads `director`; `readonly_director` reads `director` and
+`readonly_director`. Other roles read their exact audience value. This expansion applies to
+Pinecone pre-filtering, the authoritative Mongo check, preview and feature lookup, including
+feature availability. Existing `director` documents need no metadata change.
+
+Refusal wording uses `student < coordinator < admin < {director, readonly_director} <
+super_director`, not as an access hierarchy. Director roles never receive a higher-role
+refusal for another director-specific audience; sibling-only matches produce the normal
+no-information result without revealing the audience or document.
 
 ## 2. User token (verified directly by the support services)
 
@@ -12,9 +26,10 @@ The support services verify the platform's own user token. There is no separate 
 
 - The Node backend signs the token with HS256 and `JWT_SECRET` and sets `exp`. There is no refresh token. The support services hold the same `JWT_SECRET`, read from the environment.
 - The browser sends `Authorization: Bearer <token>` straight to the support services. The services verify it as in the in-post assistant: algorithm pinned to HS256, signature and `exp` checked. A missing header or token is `401`. An expired token is `401` (`unauthorized`, message "Token expired"). Any other invalid token is `401`. The error body follows section 13. The services also reject a token that has no `exp`.
-- The token's payload fields are: `authorname`, `authorId`, `email`, `role`, `profile`, `tenantId`. The services read only these three, through the claim names in config (`jwt_claim_user_id` = `authorId`, `jwt_claim_role` = `role`, `jwt_claim_tenant_id` = `tenantId`). They ignore and never log `email`, `authorname` and `profile`.
-- `role` must be one of the four roles in section 1, after the optional mapping in config (`jwt_role_map`) if the platform uses different names. An unknown role is `403`. `tenantId` is required for `student`, `coordinator` and `admin`, and may be null or absent for `director`. A token missing a required claim is `401`.
+- The services read the configured user ID claim (`authorId` by default), or `directorId` only when that claim is absent. If both are present and differ, the token is rejected. They read the configured `role` and `tenantId` claims and ignore `isDirector`, `permissions`, names, email and profile. Tokens and claims are never logged.
+- `role` must be one of the six roles in section 1. The three director values are exact and case-sensitive; the optional `jwt_role_map` may map aliases only to non-director roles, never to a director role. An unknown role is `403`. `tenantId` must be a non-empty string for `student`, `coordinator` and `admin`; it may be null or absent for any director role. Any token with `tenantId` exactly `PLATFORM` is rejected. Other non-empty IDs are not normalized or rejected for casing or whitespace.
 - `RequestContext` = `{user_id, tenant_id, role, request_id}`, built from the verified token only. Nothing in a request body, query string, tool argument or model output can change it.
+- A tenantless director role's request context keeps `tenant_id = null` for retrieval and ticket behavior. The server assigns the reserved `PLATFORM` scope only to conversation, message and unanswered-question storage; ownership remains scoped to the verified user. A director role with a real tenant retains that tenant scope.
 - Because every holder of `JWT_SECRET` can mint a token for any role or tenant, the secret is the same platform-wide secret, never logged, never returned, never in a config file, and loaded only from the environment or Secrets Manager. Rotating it is a platform-wide operation coordinated with the Node backend.
 - Tokens are not short-lived (their lifetime is set by the Node backend), so a stolen token works until it expires. The services mitigate this by checking role and tenant only from the token, never from input, and by the per-user rate limit and draft limits. Verification happens once at the start of each request. A long stream finishes even if the token expires during it.
 
@@ -77,6 +92,10 @@ consumer remains paused beyond the lease, the answer can be lost: the lease fenc
 write. If the conversation was deleted, that write leaves no orphaned message or question row;
 otherwise an incomplete user message can remain.
 
+If active matching content exists only for a higher audience role, chat returns a normal refusal
+in a `token` event followed by `done`, with no `sources` or `error` event. The refusal names only
+the required role; restricted document text, titles and IDs are not returned.
+
 `DELETE /v1/chat/conversations/{id}` returns `204` without a body on success, the same
 `404 not_found` for missing and non-owned conversations, and `409 conflict` while a stream
 lease is active. It uses the `write` rate limit. One Mongo transaction permanently deletes the
@@ -100,7 +119,10 @@ returns `422 validation`. `next_cursor` is null on the last page. Pagination is 
 an unread conversation updated ahead of the cursor may be missed until the first page is refreshed.
 
 `GET /v1/chat/conversations/{id}` returns
-`{"conversation_id": string, "title": string|null, "created_at": datetime, "updated_at": datetime, "messages": {"items": [{"message_id": string, "role": "user"|"assistant", "text": string, "created_at": datetime}], "next_cursor": string|null}}`.
+`{"conversation_id": string, "title": string|null, "created_at": datetime, "updated_at": datetime, "messages": {"items": [{"message_id": string, "role": "user"|"assistant", "text": string, "created_at": datetime, "sources": [{title, scope, doc_id, version}]|null}], "next_cursor": string|null}}`.
+For a completed assistant message, `sources` contains the items from its `sources` SSE event.
+It is null when no event was emitted, for user messages, and for older messages without the field.
+Existing messages are not backfilled. Ticket draft cards are deferred to Phase 2.
 The detail cursor paginates messages within the requested conversation, at most `page_size_max`
 per page, ordered by message ULID ascending. ULID order does not guarantee exact `created_at`
 order within the same millisecond. Its `next_cursor` is the last returned message ID or null.
@@ -144,11 +166,11 @@ SSE events (`event:` name, JSON `data:`):
 
 Policy documents (PDF) and feature specs are managed here. Both are **documents with versions**: a feature spec is a `kb_documents` row with `doc_type = feature`, scope `global`, and structured fields on each version. One pipeline (stage, process, preview, publish, unpublish, roll back, delete) serves both. The repo files in `docs/feature-specs/` and `docs/seed-docs/` are bootstrap input for the CLI only. The agent never reads them at runtime. Until P3-07 adds object storage, Phase 1 records repository-relative checked-in file paths as `source_key`; the ingestion CLI reads those paths for parsing and re-embedding.
 
-Permissions: the `director` manages global documents and every feature spec, and can unpublish, roll back or delete any document. A tenant `admin` manages only their own tenant's documents (upload, new version, unpublish) and cannot touch feature specs or other tenants. A resource the caller may not see returns `not_found`.
+Permissions: `super_director` and `director` manage global documents and every feature spec, and can unpublish, roll back or delete any document. `readonly_director` cannot use the knowledge-management operations, including preview and listing. A tenant `admin` manages only their own tenant's documents (upload, new version, unpublish) and cannot touch feature specs or other tenants. A resource the caller may not see returns `not_found`. The routes below are planned; the Phase 1 service enforces these permissions.
 
 | Route | Who | Body and notes |
 |---|---|---|
-| `POST /v1/kb/documents` | director (global), admin (own tenant) | Multipart: `file` (PDF), `title` (max 150), `doc_type` (`policy` or `faq`), `audience_roles[]` (default all four roles). Scope and tenant come from the token and role, never the body. Creates the document and version 1 as `staged`. Response `201`: `{document_id, version_id, version, status, ingest_status, findings: [{severity, code, message}]}` |
+| `POST /v1/kb/documents` | director manager (global), admin (own tenant) | Multipart: `file` (PDF), `title` (max 150), `doc_type` (`policy` or `faq`), `audience_roles[]` (default all six roles). Scope and tenant come from the token and role, never the body. Creates the document and version 1 as `staged`. Response `201`: `{document_id, version_id, version, status, ingest_status, findings: [{severity, code, message}]}` |
 | `GET /v1/kb/documents` | director (all), admin (own tenant) | Cursor-paginated. Filters: `scope`, `status`, `doc_type`. Item: `{document_id, title, scope, tenant_id?, doc_type, audience_roles, active_version?, latest_version, status, updated_at}` |
 | `GET /v1/kb/documents/{id}` | same | Detail plus `versions: [{version_id, version, status, ingest_status, findings, source_filename, created_by, created_at, activated_at?}]` |
 | `POST /v1/kb/documents/{id}/versions` | same | Multipart `file`. New `staged` version. |
@@ -163,7 +185,7 @@ Permissions: the `director` manages global documents and every feature spec, and
 | `POST /v1/kb/features/import` | director | Multipart, one or more `.md` files in the format of section 14. Query `dry_run=true` validates only. Response `{results: [{filename, ok, feature_key?, version_id?, errors: []}]}`. Every file is reported; one bad file does not stop the others. |
 | `GET /v1/kb/features`, `GET /v1/kb/features/{feature_key}`, `GET /v1/kb/features/{feature_key}/export` | director | Export returns the active (or latest) version as a section 14 markdown file. |
 
-Publish, unpublish, roll back, delete and preview for a feature spec use the document and version routes above, with the `document_id` that the feature responses include.
+In the KB table, `director` means the director-management allowlist (`super_director` and `director`), never `readonly_director`. Publish, unpublish, roll back, delete and preview for a feature spec use the document and version routes above, with the `document_id` that the feature responses include.
 
 Validation findings have `severity` of `error` (the version stays `staged` and cannot be published) or `warning` (shown to the director, not blocking, for example instruction-like text in the document). Unsupported file type, oversize file and a PDF with no extractable text are errors.
 
@@ -171,7 +193,7 @@ Validation findings have `severity` of `error` (the version stays `staged` and c
 
 `POST /v1/kb/versions/{version_id}/preview` lets the director ask a question against a staged version before publishing it.
 
-- Authorization uses the token only: the caller must be a `director`. `as_role` (and optional `as_tenant_id`) are **simulation parameters for the retrieval audience filter**, not identity. They are the one place a role value may appear in a request body, and they never change what the caller is allowed to do.
+- Authorization uses the token only: the caller must be `director` or `super_director`. `as_role` (and optional `as_tenant_id`) are **simulation parameters for the retrieval audience filter**, not identity. They are the one place a role value may appear in a request body, and they never change what the caller is allowed to do.
 - When previewing a tenant-scoped document, `as_tenant_id` must be supplied and match that document's tenant; global-document previews may omit it. A mismatch or missing tenant for a tenant preview is a validation error.
 - The agent loop runs with only `kb_search` and `feature_lookup`, intents `faq`, `feature` and `policy`. The retrieval scope is the active versions with the previewed version replacing its document's active version. The tool runner injects this scope; the model cannot set it.
 - Nothing is persisted or sent: no conversation or message rows, no `unanswered_questions`, no handoff, no ticket, no notification. Token usage is recorded with `preview = true`.
@@ -219,19 +241,26 @@ Approver check: when `approver_role = admin`, the actor must be an `admin` of th
 | support_request | admin | director | slack_director | false |
 | any | director | director | none | true |
 
+No approval or auto-approval rule for `super_director` or `readonly_director` has been approved.
 Each row also has `reminder_hours` (default `[24, 72]`) and `escalate_after_hours` (default `120`; for `in_app_queue` rows, escalates to the director in Slack). Changing routing is a data change, not a code change.
 
 ## 7. Collections (all documents carry `schema_version`)
 
-`conversations`, `messages` (TTL 90 days), `unanswered_questions`, `kb_documents`, `kb_versions`, `kb_audit`, `feature_registry`, `tickets`, `ticket_events`, `approval_policies`, `outbox`, `slack_identities` (`slack_user_id`, `user_id`, `role`), `notifications`, `handoffs`, `repo_corrections`, `webhook_deliveries` (TTL).
+`conversations`, `messages` (TTL 90 days), `unanswered_questions`, `kb_documents`, `kb_versions`, `kb_feature_import_receipts`, `kb_audit`, `feature_registry`, `tickets`, `ticket_events`, `approval_policies`, `outbox`, `slack_identities` (`slack_user_id`, `user_id`, `role`), `notifications`, `handoffs`, `repo_corrections`, `webhook_deliveries` (TTL).
 
-`conversations`: `_id` (`cnv_`), `tenant_id?`, `user_id`, `title` (string or null), `created_at`, `updated_at`, `active_stream?` (`lease_id`, `lease_until`), `schema_version`. `tenant_id` is null only for a director whose verified token has no tenant. TTL is 90 days from `updated_at`.
+`conversations`: `_id` (`cnv_`), `tenant_id`, `user_id`, `title` (string or null), `created_at`, `updated_at`, `active_stream?` (`lease_id`, `lease_until`), `schema_version`. New writes require a non-empty tenant ID; tenantless directors use server-assigned `PLATFORM`. Legacy null-scoped conversations are not accessible until a separately approved migration. TTL is 90 days from `updated_at`.
 
-`messages`: `_id` (`msg_`), `conversation_id`, `tenant_id?`, `user_id`, `role` (`user` or `assistant`), `text`, `created_at`, `schema_version`. `tenant_id` is null only for a tenantless director; messages expire after 90 days. User messages also store the `Idempotency-Key`, a SHA-256 request fingerprint, and the completed `response_events` array for replay. The key is unique per user.
+`messages`: `_id` (`msg_`), `conversation_id`, `tenant_id`, `user_id`, `role` (`user` or `assistant`), `text`, `created_at`, `schema_version`. New writes use the conversation's non-empty storage scope; messages expire after 90 days. Assistant messages additionally store `sources` as the SSE citation items or null; the optional additive field retains schema version 1 and is absent on older messages. User messages also store the `Idempotency-Key`, a SHA-256 request fingerprint, and the completed `response_events` array for replay. The key is unique per user.
 
-`kb_documents`: `_id` (`doc_`), `scope`, `tenant_id?`, `doc_type`, `title`, `audience_roles[]` (the **authoritative** audience), `active_version_id?`, `latest_version`, `created_by`, `created_at`, `updated_at`.
+`unanswered_questions`: new writes require a non-empty `tenant_id` matching the conversation storage scope. Legacy null-scoped rows remain unchanged.
 
-`kb_versions`: `_id` (`ver_`), `doc_id`, `version` (int), `status`, `ingest_status`, `source_type` (`pdf` or `markdown`), `source_key` (repository-relative checked-in path during Phase 1; object key or text in later phases), `source_hash?` (SHA-256 of a checked-in source, used to detect edits after staging), `import_operation_id?` (feature import retry identity), `findings[]`, `chunk_count?`, `feature?` (structured fields for feature specs: `feature_key`, `name`, `repo`, `roles[]`, `keywords[]`, `body`), `created_by`, `created_at`, `activated_at?`.
+`kb_documents`: `_id` (`doc_`), `scope`, `tenant_id?`, `doc_type`, `title`, `audience_roles[]` (the **authoritative** audience), `active_version_id?`, `latest_version`, `version_sequence?` (highest assigned version number), `created_by`, `created_at`, `updated_at`.
+
+`kb_versions`: `_id` (`ver_`), `doc_id`, `version` (int), `status`, `ingest_status`, `source_type` (`pdf` or `markdown`), `source_key` (repository-relative checked-in path during Phase 1; object key or text in later phases), `source_hash?` (SHA-256 of a checked-in source, used to detect edits after staging), `feature_content_hash?`, `import_operation_id?` (feature import retry identity), `discard_pending` (feature discard fence), `findings[]`, `chunk_count?`, `feature?` (structured fields for feature specs: `feature_key`, `name`, `repo`, `roles[]`, `keywords[]`, `body`), `created_by`, `created_at`, `activated_at?`.
+
+`kb_feature_import_receipts`: feature key, operation ID, normalized content hash and version ID; the feature key and operation ID are unique. Receipts survive version discard. Import skips an unchanged latest active or staged version; replaying an operation is a no-op, including after discard.
+
+The director CLI can discard an individual never-published staged global feature version, unless it is the only remaining version or ingestion is in progress. A persisted fence blocks publication and ingestion while its vectors are removed; failures can be retried. The version row is removed, an audit row remains, and version numbers are not reused.
 
 For checked-in policy and FAQ sources, each version uses a distinct repository-relative path. Ingestion verifies its stored hash before parsing, so modifying a staged or superseded source cannot silently change its indexed content; stage a new path for changed content.
 
@@ -299,7 +328,7 @@ The director manages feature specs through the Knowledge API (form or file impor
 feature_key: leaderboard
 name: Leaderboard
 repo: bytesbase-backend
-roles: [student, coordinator, admin, director]
+roles: [student, coordinator, admin, director, super_director, readonly_director]
 keywords: [points, rank, top contributors]
 ---
 What it does, who can use it, where to find it, known limits.
@@ -310,13 +339,13 @@ What it does, who can use it, where to find it, known limits.
 | `feature_key` | Required, `^[a-z0-9_]+$`, at most 64 characters. Unique. Immutable once created. |
 | `name` | Required, at most 120 characters. |
 | `repo` | Required. Must be one of `github_repos` when that list is configured. |
-| `roles` | Required, non-empty subset of the four roles. Answers "can my role use it", from data and not from prose. |
+| `roles` | Required, non-empty subset of the six roles. Answers "can my role use it", using the audience expansion in section 1 and not prose. |
 | `keywords` | Optional, at most 20 items of at most 40 characters. |
 | body | Required, at most `feature_body_max_chars`. Embedded into the `global` namespace with `doc_type = feature`. |
 
 Import reports every error with the file name, rejects a duplicate `feature_key` within the batch, and treats an existing `feature_key` as a new version of that feature. A new version is `staged` until the director publishes it.
 
-An optional import operation ID identifies a batch for retry. Reusing the same ID and feature key with the same fields returns the original version; changed fields with that pair are rejected. Use a new operation ID for an intentional reload. Without an ID, each import is a new operation.
+An optional import operation ID identifies a batch for retry. Reusing the same ID and feature key with the same fields is a no-op returning the recorded version ID; changed fields with that pair are rejected. A new operation ID or an import without an ID still skips content matching the latest active or staged version. CLI replay does not resume a failed ingestion or publish a version.
 
 ## 15. Config defaults (all overridable)
 
