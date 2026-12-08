@@ -276,7 +276,7 @@ export const SupportChatProvider = ({ children }) => {
               new SupportApiError(data.code, data.message),
             );
             updateAssistant((parts) =>
-              applyMessageEvent(parts, "error", {
+              applyMessageEvent(removeToolStatus(parts), "error", {
                 code: data.code,
                 message: mappedMessage,
               }),

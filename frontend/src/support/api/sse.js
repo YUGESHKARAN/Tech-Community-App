@@ -4,24 +4,37 @@ export class SseParser {
     this.buffer = "";
     this.eventName = "";
     this.dataLines = [];
+    this.atStart = true;
   }
 
   push(chunk) {
-    this.buffer += chunk;
-    const lines = this.buffer.split(/\r\n|\r|\n/);
-    this.buffer = lines.pop() ?? "";
-
-    for (const line of lines) {
-      this.processLine(line);
+    if (this.atStart && chunk) {
+      this.atStart = false;
+      if (chunk.startsWith("\uFEFF")) chunk = chunk.slice(1);
     }
+    this.buffer += chunk;
+    this.processLines(false);
   }
 
   finish() {
-    if (this.buffer) {
-      this.processLine(this.buffer);
-      this.buffer = "";
+    this.processLines(true);
+    this.buffer = "";
+    this.eventName = "";
+    this.dataLines = [];
+  }
+
+  processLines(final) {
+    let start = 0;
+    for (let index = 0; index < this.buffer.length; index += 1) {
+      const character = this.buffer[index];
+      if (character !== "\r" && character !== "\n") continue;
+      if (character === "\r" && index === this.buffer.length - 1 && !final) break;
+
+      this.processLine(this.buffer.slice(start, index));
+      if (character === "\r" && this.buffer[index + 1] === "\n") index += 1;
+      start = index + 1;
     }
-    this.dispatch();
+    this.buffer = this.buffer.slice(start);
   }
 
   processLine(line) {
@@ -63,7 +76,7 @@ export const parseSseStream = async (stream, onEvent) => {
 
   const parser = new SseParser(onEvent);
   const reader = stream.getReader();
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
   while (true) {
     const { done, value } = await reader.read();

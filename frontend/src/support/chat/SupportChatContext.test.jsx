@@ -105,6 +105,42 @@ describe("support chat state", () => {
     expect(screen.getByText("Stopped")).toBeInTheDocument();
   });
 
+  it("removes the tool status when an error event fails the answer", async () => {
+    let sendError;
+    streamChat.mockImplementation(({ onEvent }) => new Promise((resolve) => {
+      onEvent({ type: "tool_status", data: '{"name":"kb_search","status":"started"}' });
+      sendError = () => {
+        onEvent({ type: "error", data: '{"code":"internal","message":"The answer failed."}' });
+        resolve();
+      };
+    }));
+
+    renderInProvider(<ChatHarness />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
+      target: { value: "A question" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByText("Searching documentation")).toBeInTheDocument();
+    sendError();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong on our side. Try again, or ask for a person.");
+    expect(screen.queryByText("Searching documentation")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("keeps partial answer text when an error event fails the answer", async () => {
+    streamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({ type: "token", data: '{"text":"Partial answer"}' });
+      onEvent({ type: "error", data: '{"code":"internal","message":"The answer failed."}' });
+    });
+    renderInProvider(<ChatHarness />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
+      target: { value: "A question" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong on our side. Try again, or ask for a person.");
+    expect(screen.getByText("Partial answer")).toBeInTheDocument();
+  });
+
   it("reconnects by loading the current conversation instead of resending", async () => {
     streamChat.mockImplementation(async ({ onEvent }) => {
       onEvent({ type: "conversation", data: '{"conversation_id":"c-3"}' });
