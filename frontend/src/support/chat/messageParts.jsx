@@ -1,5 +1,6 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
+import AssistantText from "./AssistantText";
 
 export const toolStatusText = (name) => ({
   kb_search: "Searching documentation",
@@ -11,62 +12,9 @@ export const toolStatusText = (name) => ({
   escalate: "Contacting a maintainer",
 }[name] || "Working");
 
-const TextPart = ({ part }) => {
-  const blocks = [];
-  let paragraph = [];
-  let list = [];
-  const flushParagraph = () => {
-    if (paragraph.length) {
-      blocks.push({ type: "paragraph", value: paragraph.join("\n") });
-      paragraph = [];
-    }
-  };
-  TextPart.propTypes = {
-    part: PropTypes.shape({ text: PropTypes.string }).isRequired,
-  };
-  const flushList = () => {
-    if (list.length) {
-      blocks.push({ type: "list", value: list });
-      list = [];
-    }
-  };
-
-  for (const line of part.text.split("\n")) {
-    if (line.startsWith("- ")) {
-      flushParagraph();
-      list.push(line.slice(2));
-    } else {
-      flushList();
-      if (line === "") {
-        flushParagraph();
-        blocks.push({ type: "blank", value: "" });
-      } else {
-        paragraph.push(line);
-      }
-    }
-  }
-  flushParagraph();
-  flushList();
-
-  return (
-    <div className="space-y-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-200">
-      {blocks.map((block, index) => {
-        if (block.type === "list") {
-          return (
-            <ul className="list-disc space-y-1 pl-5" key={index}>
-              {block.value.map((item, itemIndex) => (
-                <li key={itemIndex}>{item}</li>
-              ))}
-            </ul>
-          );
-        }
-        if (block.type === "blank") {
-          return <div aria-hidden="true" className="h-2" key={index} />;
-        }
-        return <p key={index}>{block.value}</p>;
-      })}
-    </div>
-  );
+const TextPart = ({ part }) => <AssistantText text={part.text} />;
+TextPart.propTypes = {
+  part: PropTypes.shape({ text: PropTypes.string.isRequired }).isRequired,
 };
 
 export const SourcesPart = ({ part }) => {
