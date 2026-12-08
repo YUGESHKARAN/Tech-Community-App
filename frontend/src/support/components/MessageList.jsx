@@ -6,9 +6,9 @@ import { AssistantParts } from "../chat/messageParts";
 import { useSupportChat } from "../chat/SupportChatContext";
 import { getStarterQuestions, STARTER_QUESTIONS_NOTE } from "../chat/starterQuestions";
 
-const AssistantMessage = ({ message }) => (
+const AssistantMessage = ({ message, onRetry, retryDisabled }) => (
   <article className="max-w-[95%]">
-    <AssistantParts parts={message.parts} />
+    <AssistantParts parts={message.parts} onRetry={onRetry} retryDisabled={retryDisabled} />
     {message.stopped && (
       <p className="mt-2 text-xs text-slate-500">Stopped</p>
     )}
@@ -16,6 +16,8 @@ const AssistantMessage = ({ message }) => (
 );
 AssistantMessage.propTypes = {
   message: PropTypes.object.isRequired,
+  onRetry: PropTypes.func.isRequired,
+  retryDisabled: PropTypes.bool.isRequired,
 };
 
 const UserMessage = ({ message }) => (
@@ -64,6 +66,9 @@ export default function MessageList({ compact = false }) {
     historyError,
     reconnectAvailable,
     reconnect,
+    retryMessage,
+    streaming,
+    offline,
   } = useSupportChat();
   const endRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
@@ -108,7 +113,12 @@ export default function MessageList({ compact = false }) {
           {messages.map((message) =>
             message.role === "user"
               ? <UserMessage key={message.id} message={message} />
-              : <AssistantMessage key={message.id} message={message} />,
+              : <AssistantMessage
+                  key={message.id}
+                  message={message}
+                  onRetry={(retry) => retryMessage(message.id, retry, message.parts)}
+                  retryDisabled={streaming || offline}
+                />,
           )}
           {reconnectAvailable && (
             <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">

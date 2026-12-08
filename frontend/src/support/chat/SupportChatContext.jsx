@@ -57,7 +57,7 @@ const toMessageItems = (messages) =>
     role: message.role,
     text: message.role === "assistant" ? undefined : message.text,
     parts: message.role === "assistant"
-      ? [{ key: "text", type: "text", text: message.text }]
+      ? [{ key: "text", type: "text", text: message.text }, ...(message.parts || [])]
       : [],
     stopped: false,
   }));
@@ -213,32 +213,39 @@ export const SupportChatProvider = ({ children }) => {
     if (!isAuthenticated) resetHistory();
   }, [isAuthenticated, resetHistory]);
 
-  const sendMessage = useCallback(async (rawMessage) => {
+  const sendMessage = useCallback(async (rawMessage, retry = null) => {
     const message = rawMessage.trim();
-    if (!message || message.length > 2000 || streaming || offline) return;
+    if (!message || message.length > 2000 || streamingRef.current || offline) return;
+    if (retry && retry.conversationId !== conversationIdRef.current) return;
 
-    const userMessageId = crypto.randomUUID();
-    const assistantMessageId = crypto.randomUUID();
+    const userMessageId = retry ? null : crypto.randomUUID();
+    const assistantMessageId = retry ? retry.assistantMessageId : crypto.randomUUID();
+    const requestConversationId = retry ? retry.conversationId : conversationId;
+    let streamConversationId = requestConversationId;
     const controller = new AbortController();
     controllerRef.current = controller;
     assistantMessageIdRef.current = assistantMessageId;
     streamFinishedRef.current = false;
     streamingRef.current = true;
-    streamingConversationIdRef.current = conversationId;
-    setStreamingConversationId(conversationId);
+    streamingConversationIdRef.current = requestConversationId;
+    setStreamingConversationId(requestConversationId);
     setSendError("");
     setReconnectAvailable(false);
     setHistoryError(null);
     setStreaming(true);
-    setMessages((current) => [
-      ...current,
-      { id: userMessageId, role: "user", text: message, parts: [] },
-      { id: assistantMessageId, role: "assistant", parts: [], stopped: false },
-    ]);
+    setMessages((current) => retry
+      ? current.map((item) => item.id === assistantMessageId
+        ? { ...item, parts: [], stopped: false }
+        : item)
+      : [
+        ...current,
+        { id: userMessageId, role: "user", text: message, parts: [] },
+        { id: assistantMessageId, role: "assistant", parts: [], stopped: false },
+      ]);
 
     try {
       await streamChat({
-        conversationId,
+        conversationId: requestConversationId,
         message,
         idempotencyKey: crypto.randomUUID(),
         signal: controller.signal,
@@ -261,6 +268,7 @@ export const SupportChatProvider = ({ children }) => {
             if (typeof data.conversation_id !== "string") {
               throw new Error("The support stream omitted its conversation id.");
             }
+            streamConversationId = data.conversation_id;
             streamingConversationIdRef.current = data.conversation_id;
             setStreamingConversationId(data.conversation_id);
             saveConversationId(data.conversation_id);
@@ -279,6 +287,9 @@ export const SupportChatProvider = ({ children }) => {
               applyMessageEvent(removeToolStatus(parts), "error", {
                 code: data.code,
                 message: mappedMessage,
+                ...(!["unauthorized", "validation"].includes(data.code) && {
+                  retry: { message, conversationId: streamConversationId },
+                }),
               }),
             );
             streamFinishedRef.current = true;
@@ -304,9 +315,13 @@ export const SupportChatProvider = ({ children }) => {
       if (!controller.signal.aborted) {
         controller.abort();
         if (error?.status === 409 || error?.response?.status === 409) {
-          setMessages((current) => current.filter(
-            (item) => item.id !== userMessageId && item.id !== assistantMessageId,
-          ));
+          setMessages((current) => retry
+            ? current.map((item) => item.id === assistantMessageId
+              ? { ...item, parts: retry.previousParts }
+              : item)
+            : current.filter(
+              (item) => item.id !== userMessageId && item.id !== assistantMessageId,
+            ));
           setSendError("A reply is already in progress in this conversation.");
           return "conflict";
         }
@@ -330,7 +345,11 @@ export const SupportChatProvider = ({ children }) => {
         controllerRef.current = null;
       }
     }
-  }, [conversationId, offline, saveConversationId, streaming, updateAssistant]);
+  }, [conversationId, offline, saveConversationId, updateAssistant]);
+
+  const retryMessage = useCallback((assistantMessageId, retry, previousParts) =>
+    sendMessage(retry.message, { ...retry, assistantMessageId, previousParts }),
+  [sendMessage]);
 
   const stopStreaming = useCallback(() => {
     if (!controllerRef.current) return;
@@ -372,6 +391,7 @@ export const SupportChatProvider = ({ children }) => {
     focusComposer: () => setComposerFocusVersion((version) => version + 1),
     ...historyStore,
     sendMessage,
+    retryMessage,
     stopStreaming,
     reconnect,
     openConversation,
@@ -391,6 +411,7 @@ export const SupportChatProvider = ({ children }) => {
     composerFocusVersion,
     historyStore,
     sendMessage,
+    retryMessage,
     stopStreaming,
     reconnect,
     openConversation,

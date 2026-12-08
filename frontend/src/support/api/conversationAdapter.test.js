@@ -83,4 +83,37 @@ describe("conversation history adapter", () => {
     expect(fetchConversation).toHaveBeenNthCalledWith(1, "c-1", null);
     expect(fetchConversation).toHaveBeenNthCalledWith(2, "c-1", "m-1");
   });
+
+  it("maps historical sources into a sources part and omits null or missing sources", async () => {
+    const sources = [{ title: "Guide", scope: "global", doc_id: "doc-1", version: 2 }];
+    fetchConversation.mockResolvedValue({
+      conversation_id: "c-1",
+      messages: {
+        items: [
+          { message_id: "m-1", role: "assistant", text: "With sources", created_at: "now", sources },
+          { message_id: "m-2", role: "assistant", text: "Null", created_at: "now", sources: null },
+          { message_id: "m-3", role: "assistant", text: "Older", created_at: "now" },
+          { message_id: "m-4", role: "user", text: "Question", created_at: "now", sources: null },
+        ],
+        next_cursor: null,
+      },
+    });
+
+    const conversation = await getConversation("c-1");
+    expect(conversation.messages[0].parts).toEqual([
+      { key: "sources", type: "sources", items: sources },
+    ]);
+    expect(conversation.messages.slice(1).map((message) => message.parts)).toEqual([[], [], []]);
+  });
+
+  it("rejects malformed historical sources", async () => {
+    fetchConversation.mockResolvedValue({
+      conversation_id: "c-1",
+      messages: {
+        items: [{ message_id: "m-1", role: "assistant", text: "Answer", created_at: "now", sources: {} }],
+        next_cursor: null,
+      },
+    });
+    await expect(getConversation("c-1")).rejects.toThrow("A conversation message has an invalid shape.");
+  });
 });

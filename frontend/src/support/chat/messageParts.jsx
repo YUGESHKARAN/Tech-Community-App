@@ -114,13 +114,24 @@ ToolStatusPart.propTypes = {
   part: PropTypes.shape({ name: PropTypes.string }).isRequired,
 };
 
-const ErrorPart = ({ part }) => (
-  <p className="mt-2 text-sm text-rose-300" role="alert">
-    {part.message}
-  </p>
+const ErrorPart = ({ part, onRetry, retryDisabled }) => (
+  <div className="mt-2 text-sm text-rose-300" role="alert">
+    <p>{part.message}</p>
+    {part.retry && onRetry && (
+      <button
+        className="mt-2 min-h-11 rounded-lg px-3 text-violet-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50"
+        disabled={retryDisabled}
+        onClick={() => onRetry(part.retry)}
+      >
+        Retry
+      </button>
+    )}
+  </div>
 );
 ErrorPart.propTypes = {
-  part: PropTypes.shape({ message: PropTypes.string }).isRequired,
+  part: PropTypes.shape({ message: PropTypes.string, retry: PropTypes.object }).isRequired,
+  onRetry: PropTypes.func,
+  retryDisabled: PropTypes.bool,
 };
 
 const ReservedPart = () => null;
@@ -153,7 +164,7 @@ export const applyMessageEvent = (parts, eventType, data) => {
   return updated;
 };
 
-export const AssistantParts = ({ parts }) => (
+export const AssistantParts = ({ parts, onRetry, retryDisabled }) => (
   <div>
     {parts.map((part) => {
       const entry = Object.values(MESSAGE_PART_REGISTRY).find(
@@ -161,10 +172,12 @@ export const AssistantParts = ({ parts }) => (
       );
       AssistantParts.propTypes = {
         parts: PropTypes.arrayOf(PropTypes.object).isRequired,
+        onRetry: PropTypes.func,
+        retryDisabled: PropTypes.bool,
       };
       if (!entry || entry.future) return null;
       const Component = entry.Component;
-      return <Component key={part.key} part={part} />;
+      return <Component key={part.key} part={part} onRetry={onRetry} retryDisabled={retryDisabled} />;
     })}
   </div>
 );

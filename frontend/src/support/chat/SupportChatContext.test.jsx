@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SupportChatProvider } from "./SupportChatContext";
 import MessageList from "../components/MessageList";
@@ -7,7 +7,7 @@ import SupportComposer from "../components/SupportComposer";
 import SupportChatRoot from "../SupportChatRoot";
 import SupportWorkspace from "../SupportWorkspace";
 import { useSupportChat } from "./SupportChatContext";
-import { streamChat } from "../api/supportClient";
+import { fetchConversation, streamChat } from "../api/supportClient";
 import { getConversation, listConversations } from "../api/conversationAdapter";
 
 vi.mock("../../AuthContext", () => ({
@@ -21,6 +21,8 @@ vi.mock("../../utils/authToken", () => ({
 vi.mock("../api/supportClient", () => ({
   streamChat: vi.fn(),
   deleteConversation: vi.fn(),
+  fetchConversation: vi.fn(),
+  fetchConversationPage: vi.fn(),
 }));
 
 vi.mock("../api/conversationAdapter", () => ({
@@ -41,6 +43,16 @@ const NewChatHarness = () => {
     <>
       <ChatHarness />
       <button onClick={newChat}>New chat</button>
+    </>
+  );
+};
+
+const ReopenChatHarness = () => {
+  const { openConversation } = useSupportChat();
+  return (
+    <>
+      <ChatHarness />
+      <button onClick={() => openConversation("c-live")}>Reopen chat</button>
     </>
   );
 };
@@ -124,7 +136,7 @@ describe("support chat state", () => {
     sendError();
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong on our side. Try again, or ask for a person.");
     expect(screen.queryByText("Searching documentation")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("keeps partial answer text when an error event fails the answer", async () => {
@@ -139,6 +151,152 @@ describe("support chat state", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong on our side. Try again, or ask for a person.");
     expect(screen.getByText("Partial answer")).toBeInTheDocument();
+  });
+
+  it.each([false, true])("retries the same turn with a new key (existing conversation: %s)", async (existing) => {
+    if (existing) {
+      sessionStorage.setItem("support_conversation_id", "c-retry");
+      getConversation.mockResolvedValue({ conversationId: "c-retry", messages: [] });
+    }
+    streamChat
+      .mockImplementationOnce(async ({ onEvent }) => {
+        onEvent({ type: "conversation", data: '{"conversation_id":"c-retry"}' });
+        onEvent({ type: "token", data: '{"text":"Partial answer"}' });
+        onEvent({ type: "error", data: '{"code":"internal","message":"Failed"}' });
+      })
+      .mockImplementationOnce(async ({ onEvent }) => {
+        onEvent({ type: "token", data: '{"text":"Complete answer"}' });
+        onEvent({ type: "done", data: "{}" });
+      });
+
+    renderInProvider(<ChatHarness />);
+    if (existing) await screen.findByText("How can I help?");
+    fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
+      target: { value: "Same question" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
+
+    expect(await screen.findByText("Complete answer")).toBeInTheDocument();
+    expect(streamChat).toHaveBeenCalledTimes(2);
+    const [original, retried] = streamChat.mock.calls.map(([request]) => request);
+    expect(retried.message).toBe(original.message);
+    expect(retried.conversationId).toBe("c-retry");
+    if (existing) expect(retried.conversationId).toBe(original.conversationId);
+    expect(retried.idempotencyKey).not.toBe(original.idempotencyKey);
+    expect(screen.getAllByText("Same question")).toHaveLength(1);
+    expect(screen.queryByText("Partial answer")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the failed turn available if a retry receives a 409", async () => {
+    streamChat
+      .mockImplementationOnce(async ({ onEvent }) => {
+        onEvent({ type: "error", data: '{"code":"internal","message":"Failed"}' });
+      })
+      .mockRejectedValueOnce({ status: 409 });
+    renderInProvider(<ChatHarness />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
+      target: { value: "Original question" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
+    expect(await screen.findByText("A reply is already in progress in this conversation.")).toBeInTheDocument();
+    expect(screen.getAllByText("Original question")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+  });
+
+  it.each(["unauthorized", "validation"])("does not offer retry for %s errors", async (code) => {
+    streamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({ type: "error", data: JSON.stringify({ code, message: "Failed" }) });
+    });
+    renderInProvider(<ChatHarness />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
+      target: { value: "Question" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it.each(["forbidden", "not_found", "conflict", "rate_limited", "internal", "unavailable", "unknown"])(
+    "offers retry for %s error events",
+    async (code) => {
+      streamChat.mockImplementation(async ({ onEvent }) => {
+        onEvent({ type: "error", data: JSON.stringify({ code, message: "Failed" }) });
+      });
+      renderInProvider(<ChatHarness />);
+      fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
+        target: { value: "Question" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+      expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    },
+  );
+
+  it("disables retry while another reply is streaming", async () => {
+    let finish;
+    streamChat
+      .mockImplementationOnce(async ({ onEvent }) => {
+        onEvent({ type: "error", data: '{"code":"internal","message":"Failed"}' });
+      })
+      .mockImplementationOnce(({ onEvent }) => new Promise((resolve) => {
+        finish = () => {
+          onEvent({ type: "done", data: "{}" });
+          resolve();
+        };
+      }));
+    renderInProvider(<ChatHarness />);
+    const composer = screen.getByRole("textbox", { name: "Message Support" });
+    fireEvent.change(composer, { target: { value: "First" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.change(composer, { target: { value: "Second" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(retry).toBeDisabled();
+    finish();
+    await waitFor(() => expect(retry).toBeEnabled());
+  });
+
+  it("renders the same answer and sources after reopening as during streaming", async () => {
+    const sources = [{ title: "Guide", scope: "global", doc_id: "doc-1", version: 2 }];
+    streamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({ type: "conversation", data: '{"conversation_id":"c-live"}' });
+      onEvent({ type: "token", data: '{"text":"Documented answer"}' });
+      onEvent({ type: "sources", data: JSON.stringify({ items: sources }) });
+      onEvent({ type: "done", data: "{}" });
+    });
+    fetchConversation.mockResolvedValue({
+      conversation_id: "c-live",
+      messages: {
+        items: [{ message_id: "m-1", role: "assistant", text: "Documented answer", created_at: "now", sources }],
+        next_cursor: null,
+      },
+    });
+    const adapter = await vi.importActual("../api/conversationAdapter");
+    getConversation.mockImplementation(adapter.getConversation);
+
+    renderInProvider(<ReopenChatHarness />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
+      target: { value: "Question" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sources (1)" }));
+    const liveAnswer = screen.getByText("Documented answer").closest("article");
+    expect(within(liveAnswer).getByText("Guide")).toBeInTheDocument();
+    expect(within(liveAnswer).getByText("Platform")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reopen chat" }));
+    await waitFor(() => expect(fetchConversation).toHaveBeenCalledWith("c-live", null));
+    fireEvent.click(await screen.findByRole("button", { name: "Sources (1)" }));
+    const reopenedAnswer = screen.getByText("Documented answer").closest("article");
+    expect(within(reopenedAnswer).getByText("Guide")).toBeInTheDocument();
+    expect(within(reopenedAnswer).getByText("Platform")).toBeInTheDocument();
   });
 
   it("reconnects by loading the current conversation instead of resending", async () => {

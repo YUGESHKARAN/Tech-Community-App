@@ -1,4 +1,5 @@
 import { fetchConversation, fetchConversationPage } from "./supportClient";
+import { applyMessageEvent } from "../chat/messageParts";
 
 const HISTORY_PAGE_SIZE = 20;
 
@@ -68,8 +69,6 @@ export const getConversation = async (conversationId) => {
     cursor = nextCursor;
   } while (cursor);
 
-  // The documented detail response currently stores text only; historical sources
-  // and tool-status parts remain pending the backend history contract change.
   return {
     conversationId: receivedConversationId,
     messages: messages.map((message) => {
@@ -77,7 +76,8 @@ export const getConversation = async (conversationId) => {
         typeof message?.message_id !== "string" ||
         !["assistant", "user"].includes(message.role) ||
         typeof message.text !== "string" ||
-        typeof message.created_at !== "string"
+        typeof message.created_at !== "string" ||
+        (message.sources != null && !Array.isArray(message.sources))
       ) {
         throw new Error("A conversation message has an invalid shape.");
       }
@@ -87,6 +87,9 @@ export const getConversation = async (conversationId) => {
         role: message.role,
         text: message.text,
         createdAt: message.created_at,
+        parts: message.role === "assistant" && Array.isArray(message.sources)
+          ? applyMessageEvent([], "sources", { items: message.sources })
+          : [],
       };
     }),
   };
