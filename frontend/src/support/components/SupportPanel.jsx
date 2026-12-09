@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Maximize2, Square, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSupportChat } from "../chat/SupportChatContext";
@@ -18,12 +17,13 @@ function MyTicketsPlaceholder() {
   );
 }
 
-export default function SupportPanel({ open, onClose, triggerRef }) {
+export default function SupportPanel({ open, onClose }) {
   const [activeTab, setActiveTab] = useState("Chat");
+  const [desktop, setDesktop] = useState(false);
   const panelRef = useRef(null);
+  const breakpointRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const shouldReduceMotion = useReducedMotion();
   const {
     offline,
     sessionStorageError,
@@ -32,31 +32,51 @@ export default function SupportPanel({ open, onClose, triggerRef }) {
     stopStreaming,
   } = useSupportChat();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // The probe uses the navbar's Tailwind lg breakpoint as the source of truth.
+    const updateBreakpoint = () => {
+      setDesktop(window.getComputedStyle(breakpointRef.current).display !== "none");
+    };
+    updateBreakpoint();
+    window.addEventListener("resize", updateBreakpoint);
+    return () => window.removeEventListener("resize", updateBreakpoint);
+  }, []);
+
+  useLayoutEffect(() => {
     if (open) panelRef.current?.focus();
   }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open || desktop) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panelRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, desktop]);
 
   useEffect(() => {
     if (!open) return undefined;
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
+      const panel = panelRef.current;
+      if (event.key === "Escape" && (!desktop || panel?.contains(document.activeElement))) {
         event.preventDefault();
         onClose();
-        triggerRef.current?.focus();
         return;
       }
-      if (event.key === "Tab") {
-        const controls = panelRef.current?.querySelectorAll(
-          'button:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      if (!desktop && event.key === "Tab") {
+        const controls = panel?.querySelectorAll(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
         );
         if (!controls?.length) {
           event.preventDefault();
-          panelRef.current?.focus();
+          panel?.focus();
           return;
         }
         const first = controls[0];
         const last = controls[controls.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
           event.preventDefault();
           last.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
@@ -64,44 +84,36 @@ export default function SupportPanel({ open, onClose, triggerRef }) {
           first.focus();
         }
       }
-
-      SupportPanel.propTypes = {
-        open: PropTypes.bool.isRequired,
-        onClose: PropTypes.func.isRequired,
-        triggerRef: PropTypes.shape({
-          current: PropTypes.shape({
-            focus: PropTypes.func,
-          }),
-        }).isRequired,
-      };
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, open, triggerRef]);
+    const keepFocusInside = (event) => {
+      if (!desktop && !panelRef.current?.contains(event.target)) panelRef.current?.focus();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("focusin", keepFocusInside);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("focusin", keepFocusInside);
+    };
+  }, [desktop, onClose, open]);
 
   const openWorkspace = () => {
     navigate("/support", { state: { returnTo: location.pathname } });
   };
 
   return (
-    <AnimatePresence>
+    <>
+      <span ref={breakpointRef} aria-hidden="true" className="fixed hidden h-0 w-0 lg:block" />
       {open && (
-        <motion.section
+        <section
+          id="support-panel"
           ref={panelRef}
           tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
+          role={desktop ? "complementary" : "dialog"}
+          aria-modal={desktop ? undefined : "true"}
           aria-label="Support chat"
-          className="support-surface fixed inset-x-0 bottom-0 z-[80] flex h-[min(85dvh,720px)] flex-col overflow-hidden rounded-t-xl border border-white/[0.08] bg-[#0c0a17] text-slate-100 outline-none md:inset-auto md:bottom-4 md:right-4 md:h-[min(75vh,720px)] md:w-[400px] md:rounded-xl"
-          initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: shouldReduceMotion ? 0 : 12 }}
-          transition={{ duration: shouldReduceMotion ? 0 : 0.18, ease: "easeOut" }}
+          className="support-surface fixed inset-0 z-[80] flex h-[100dvh] w-full max-w-full flex-col overflow-hidden bg-[#0c0a17] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-slate-100 outline-none lg:inset-auto lg:right-0 lg:top-0 lg:w-[420px] lg:border-l lg:border-white/[0.08] lg:pl-0 lg:pr-0 lg:shadow-xl"
         >
-          <div className="flex justify-center pt-2 md:hidden" aria-hidden="true">
-            <div className="h-1 w-9 rounded-full bg-white/20" />
-          </div>
-          <header className="flex min-h-14 items-center gap-2 border-b border-white/[0.08] px-3">
+          <header className="flex min-h-14 items-center gap-2 border-b border-white/[0.08] px-3 pt-[env(safe-area-inset-top)] lg:pt-0">
             <h1 className="flex-1 text-base font-semibold">Support</h1>
             {streaming && activeTab !== "Chat" && (
               <button
@@ -122,11 +134,8 @@ export default function SupportPanel({ open, onClose, triggerRef }) {
             </button>
             <button
               className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
-              onClick={() => {
-                onClose();
-                triggerRef.current?.focus();
-              }}
-              aria-label="Close Support"
+              onClick={onClose}
+              aria-label="Close support"
             >
               <X size={18} aria-hidden="true" />
             </button>
@@ -177,8 +186,13 @@ export default function SupportPanel({ open, onClose, triggerRef }) {
           ) : (
             <MyTicketsPlaceholder />
           )}
-        </motion.section>
+        </section>
       )}
-    </AnimatePresence>
+    </>
   );
 }
+
+SupportPanel.propTypes = {
+  open: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
+};

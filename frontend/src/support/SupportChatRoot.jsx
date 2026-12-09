@@ -1,46 +1,46 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { MessageCircle } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
+import { useSupportPanel } from "./SupportPanelContext";
 import SupportPanel from "./components/SupportPanel";
 import "./support.css";
 
+const FALLBACK_ROUTES = ["/director", "/director/team"];
+
 export default function SupportChatRoot() {
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef(null);
+  const { open, openPanel, closePanel } = useSupportPanel();
   const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const isWorkspace = location.pathname === "/support";
 
   useEffect(() => {
-    if (!isWorkspace && location.state?.openSupport) {
-      setOpen(true);
+    if (isAuthenticated && !isWorkspace && location.state?.openSupport) {
+      openPanel();
       navigate(location.pathname, { replace: true, state: null });
     }
-  }, [isWorkspace, location.pathname, location.state, navigate]);
+  }, [isAuthenticated, isWorkspace, location.pathname, location.state, navigate, openPanel]);
 
-  if (!isAuthenticated) return null;
+  if (!isAuthenticated || isWorkspace) return null;
 
   return (
     <>
-      {!isWorkspace && (
+      {FALLBACK_ROUTES.includes(location.pathname) && (
         <button
-          ref={triggerRef}
-          className={`support-surface fixed ${location.pathname.startsWith("/viewpage/") ? "bottom-20" : "bottom-4"} right-4 z-[70] flex min-h-12 items-center gap-2 rounded-xl border border-violet-400/25 bg-[#0c0a17] px-4 text-sm font-medium text-slate-100 transition-colors hover:border-violet-400/50 hover:bg-violet-500/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40`}
+          type="button"
+          hidden={open}
+          className={`support-surface fixed bottom-4 right-4 z-[70] ${open ? "hidden" : "flex"} min-h-12 items-center gap-2 rounded-xl border border-violet-400/25 bg-[#0c0a17] px-4 text-sm font-medium text-slate-100 transition-colors hover:border-violet-400/50 hover:bg-violet-500/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40`}
           aria-label="Open Support"
           aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
+          aria-controls="support-panel"
+          onClick={(event) => openPanel(event.currentTarget)}
         >
           <MessageCircle size={17} aria-hidden="true" />
           Support
         </button>
       )}
-      <SupportPanel
-        open={open && !isWorkspace}
-        triggerRef={triggerRef}
-        onClose={() => setOpen(false)}
-      />
+      <SupportPanel open={open} onClose={closePanel} />
     </>
   );
 }

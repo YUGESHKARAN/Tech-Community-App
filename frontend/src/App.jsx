@@ -45,6 +45,7 @@ import EventsBrowsePage from "./Pages/event/EventsBrowsePage.jsx";
 import EventDetailPage from "./Pages/event/EventDetailPage.jsx";
 import EventsSectionPage from "./Pages/event/EventsSectionPage.jsx";
 import { SupportChatProvider } from "./support/chat/SupportChatContext.jsx";
+import { SupportPanelProvider } from "./support/SupportPanelContext.jsx";
 import SupportChatRoot from "./support/SupportChatRoot.jsx";
 import SupportWorkspace from "./support/SupportWorkspace.jsx";
 function App() {
@@ -188,6 +189,7 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
              <ScrollToHash />
              <ImpersonationBanner />
              <SupportChatProvider>
+             <SupportPanelProvider>
             <Routes>
               {/* Public Routes for Login & Register */}
               <Route path="/" element={<Login />} />
@@ -374,6 +376,7 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
 
             </Routes>
             <SupportChatRoot />
+            </SupportPanelProvider>
             </SupportChatProvider>
             
     </Router>

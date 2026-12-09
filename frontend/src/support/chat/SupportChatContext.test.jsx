@@ -6,6 +6,8 @@ import { SupportChatProvider } from "./SupportChatContext";
 import MessageList from "../components/MessageList";
 import SupportComposer from "../components/SupportComposer";
 import SupportChatRoot from "../SupportChatRoot";
+import { SupportPanelProvider } from "../SupportPanelContext";
+import SupportNavButton from "../components/SupportNavButton";
 import SupportWorkspace from "../SupportWorkspace";
 import { useSupportChat } from "./SupportChatContext";
 import { fetchConversation, streamChat } from "../api/supportClient";
@@ -651,22 +653,25 @@ describe("support chat state", () => {
     render(
       <MemoryRouter initialEntries={["/home"]}>
         <SupportChatProvider>
+          <SupportPanelProvider>
+          <SupportNavButton />
           <SupportChatRoot />
           <Routes>
             <Route path="/home" element={<p>Home</p>} />
             <Route path="/support" element={<SupportWorkspace />} />
           </Routes>
+          </SupportPanelProvider>
         </SupportChatProvider>
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open Support" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Support" }));
     fireEvent.click(screen.getByRole("button", { name: "Expand support workspace" }));
     expect(await screen.findByRole("button", { name: "Collapse to Support panel" })).toBeInTheDocument();
     expect(screen.getByText("Same answer")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Collapse to Support panel" }));
-    expect(await screen.findByRole("button", { name: "Close Support" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Close support" })).toBeInTheDocument();
     expect(screen.getByText("Same answer")).toBeInTheDocument();
     expect(getConversation).toHaveBeenCalledOnce();
   });

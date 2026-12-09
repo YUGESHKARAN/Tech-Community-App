@@ -56,9 +56,10 @@ Never rely on colour alone. Every chip carries its text label.
 ## 4. Chat widget
 
 **Layout.** The chat has two presentations that share the same components and state.
-- **Panel (default).** Same pattern as the existing AI assistant panel. Desktop: a static docked panel about 380 to 420 px wide. Mobile: a bottom sheet, full width, at most 85% of the viewport height, drag handle, safe-area padding. Header with title "Support", an Expand button, a close button and views: Chat, History and My tickets.
+- **Panel (default).** Open the panel with the navbar Support icon; on `/director` and `/director/team` only, use the floating fallback instead because those routes have no navbar. The entry points and panel are available only while authenticated and are hidden on `/support`. At the navbar's `lg` breakpoint and above, the panel overlays the right edge at 420 px wide and full viewport height; it does not resize the page. Below `lg`, it fills the screen with safe-area padding, traps focus and locks page scrolling until closed. The header has the title "Support", an Expand button, a close button and views: Chat, History and My tickets.
 - **Workspace (expanded).** The Expand button opens a full-page Support workspace at its own route (for example `/support`), and a Collapse button returns to the panel with the same conversation open. Desktop layout: a conversation sidebar on the left (about 280 px, collapsible), and a centred message column (at most 720 px wide) with the composer fixed at the bottom. Mobile: the sidebar becomes a drawer opened from a "History" button in the header, and the workspace fills the screen with safe-area padding. The workspace uses the same violet AI surface and the same tokens. It adds no new accent, library or icon set.
 - The open conversation id is kept in `sessionStorage` (the one allowed item) so Expand and Collapse keep the thread. Message text is never stored in the browser.
+- The panel remains open across page navigation, closes on reload or logout, and closing it does not stop a streaming answer.
 
 **Conversation history** (panel: a "History" view next to Chat and My tickets; workspace: the sidebar).
 - Lists the user's own conversations, newest first, from `GET /v1/chat/conversations` (cursor-paginated, as approved in OQ-23; "Load more" at the end of the list). Selecting one loads it with `GET /v1/chat/conversations/{id}` and sets it as the current conversation.
@@ -163,7 +164,7 @@ Copy is plain and short. No exclamation marks, no emoji, no humour.
 
 ## 10. Accessibility and responsiveness
 
-- Message list is `role="log"` with `aria-live="polite"`. Visible focus ring on every control (`focus-visible:ring-2` in the surface accent at reduced opacity). Touch targets at least 44 px on mobile. Esc closes the sheet. Focus returns to the trigger on close.
+- Message list is `role="log"` with `aria-live="polite"`. Visible focus ring on every control (`focus-visible:ring-2` in the surface accent at reduced opacity). The navbar Support icon matches the bell's size; mobile chat-panel controls target at least 44 px. Escape closes the full-screen panel, or the desktop panel when focus is inside it. Focus returns to the trigger on close.
 - Check text contrast at 4.5:1 or better on each surface.
 - Verify layouts at 360 px and 1280 px widths.
 
