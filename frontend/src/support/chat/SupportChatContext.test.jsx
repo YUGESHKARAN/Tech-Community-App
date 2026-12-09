@@ -10,6 +10,7 @@ import { useSupportChat } from "./SupportChatContext";
 import { fetchConversation, streamChat } from "../api/supportClient";
 import { getConversation, listConversations } from "../api/conversationAdapter";
 import { getAuthToken } from "../../utils/authToken";
+import { SupportApiError } from "../api/supportErrors";
 
 vi.mock("../../AuthContext", () => ({
   useAuth: () => ({ isAuthenticated: true }),
@@ -352,11 +353,31 @@ describe("support chat state", () => {
       target: { value: "Question" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Reconnect" }));
+    expect(await screen.findByText("The connection was interrupted. Your message was not sent again.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
 
     expect(await screen.findByText("Restored answer")).toBeInTheDocument();
     expect(getConversation).toHaveBeenCalledWith("c-3");
     expect(streamChat).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["mapped 429", new SupportApiError("rate_limited", "", 429, 17), "You are sending messages too quickly. Try again in 17 seconds."],
+    ["HTTP response 429", { response: { status: 429, data: { error: { code: "rate_limited" } }, headers: { "retry-after": "13" } } }, "You are sending messages too quickly. Try again in 13 seconds."],
+    ["server error", new SupportApiError("internal", "", 500), "Something went wrong on our side. Try again, or ask for a person."],
+  ])("shows %s without offering reconnect", async (_name, error, expected) => {
+    sessionStorage.setItem("support_conversation_id", "c-http");
+    getConversation.mockResolvedValue({ conversationId: "c-http", messages: [] });
+    streamChat.mockRejectedValue(error);
+    renderInProvider(<ChatHarness />);
+    await screen.findByText("How can I help?");
+    fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
+      target: { value: "Question" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reconnect" })).not.toBeInTheDocument();
+    expect(screen.queryByText("The connection was interrupted. Your message was not sent again.")).not.toBeInTheDocument();
   });
 
   it("clears the active conversation when New chat is chosen", async () => {

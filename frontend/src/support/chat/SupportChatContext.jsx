@@ -332,7 +332,7 @@ export const SupportChatProvider = ({ children }) => {
             message: messageText,
           }),
         );
-        if (error?.status !== 401 && error?.response?.status !== 401) {
+        if (error?.status == null && error?.response?.status == null) {
           setReconnectAvailable(Boolean(conversationIdRef.current));
         }
       }
