@@ -1,18 +1,29 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import PropTypes from "prop-types";
 import { ArrowUp, Square } from "lucide-react";
 import { useSupportChat } from "../chat/SupportChatContext";
 
 export default function SupportComposer({ compact = false }) {
-  const [value, setValue] = useState("");
   const textareaRef = useRef(null);
-  const { sendMessage, stopStreaming, streaming, offline, sendError, composerFocusVersion } = useSupportChat();
+  const { composerValue: value, setComposerValue: setValue, submitComposer, editing, cancelEditing, stopStreaming, streaming, offline, sendError, composerFocusVersion } = useSupportChat();
   const showCounter = value.length >= 1800;
   const maxTextareaHeight = 200;
 
   useEffect(() => {
     if (composerFocusVersion) textareaRef.current?.focus();
   }, [composerFocusVersion]);
+
+  useEffect(() => {
+    if (!editing) return undefined;
+    const handleEscape = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelEditing();
+    };
+    window.addEventListener("keydown", handleEscape, true);
+    return () => window.removeEventListener("keydown", handleEscape, true);
+  }, [editing, cancelEditing]);
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
@@ -27,8 +38,8 @@ export default function SupportComposer({ compact = false }) {
     if (!value.trim() || streaming || offline) return;
     const message = value;
     setValue("");
-    const result = await sendMessage(message);
-    if (result === "conflict") setValue((current) => current || message);
+    const result = await submitComposer(message);
+    if (result === "conflict" || result === "restored") setValue((current) => current || message);
   };
 
   return (
@@ -84,6 +95,11 @@ export default function SupportComposer({ compact = false }) {
           </button>
         )}
       </div>
+      {editing && (
+        <button type="button" onClick={cancelEditing} className="mx-auto mt-2 block min-h-11 rounded-lg px-3 text-sm text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40">
+          Cancel edit
+        </button>
+      )}
       {showCounter && (
         <p className="mx-auto mt-1 max-w-[720px] px-1 text-right text-xs tabular-nums text-slate-400" aria-live="polite">
           {value.length}/2,000

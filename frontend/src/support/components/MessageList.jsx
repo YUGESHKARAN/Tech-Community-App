@@ -16,19 +16,35 @@ const AssistantMessage = ({ message, onRetry, retryDisabled }) => (
 );
 AssistantMessage.propTypes = {
   message: PropTypes.object.isRequired,
-  onRetry: PropTypes.func.isRequired,
+  onRetry: PropTypes.func,
   retryDisabled: PropTypes.bool.isRequired,
 };
 
-const UserMessage = ({ message }) => (
+const UserMessage = ({ message, assistant, onEdit, onRegenerate, disabled }) => (
   <article className="ml-auto max-w-[85%] rounded-xl border border-violet-400/15 bg-violet-500/[0.12] px-4 py-3">
     <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-100">
       {message.text}
     </p>
+    {assistant && (
+      <div className="mt-1 flex justify-end gap-2">
+        {assistant.stopped && (
+          <button type="button" disabled={disabled} onClick={onRegenerate} className="min-h-11 rounded-lg px-2 text-xs text-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50">
+            Regenerate
+          </button>
+        )}
+        <button type="button" aria-label="Edit message" disabled={disabled} onClick={onEdit} className="min-h-11 rounded-lg px-2 text-xs text-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50">
+          Edit
+        </button>
+      </div>
+    )}
   </article>
 );
 UserMessage.propTypes = {
   message: PropTypes.object.isRequired,
+  assistant: PropTypes.object,
+  onEdit: PropTypes.func,
+  onRegenerate: PropTypes.func,
+  disabled: PropTypes.bool,
 };
 
 export function EmptyState() {
@@ -68,7 +84,11 @@ export default function MessageList({ compact = false }) {
     retryMessage,
     streaming,
     offline,
+    startEditing,
+    replaceTurn,
   } = useSupportChat();
+  const lastUserIndex = messages.reduce((last, message, index) => message.role === "user" ? index : last, -1);
+  const lastAssistant = lastUserIndex >= 0 && messages[lastUserIndex + 1]?.role === "assistant" ? messages[lastUserIndex + 1] : null;
   const endRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
 
@@ -109,13 +129,20 @@ export default function MessageList({ compact = false }) {
         <EmptyState />
       ) : (
         <div className={`mx-auto flex w-full max-w-[720px] flex-col gap-5 ${compact ? "" : "pb-4"}`}>
-          {messages.map((message) =>
+          {messages.map((message, index) =>
             message.role === "user"
-              ? <UserMessage key={message.id} message={message} />
+              ? <UserMessage
+                  key={message.id}
+                  message={message}
+                  assistant={index === lastUserIndex ? lastAssistant : null}
+                  disabled={streaming || offline}
+                  onEdit={() => startEditing(message, lastAssistant)}
+                  onRegenerate={() => replaceTurn(message, lastAssistant, message.text)}
+                />
               : <AssistantMessage
                   key={message.id}
                   message={message}
-                  onRetry={(retry) => retryMessage(message.id, retry, message.parts)}
+                  onRetry={message === lastAssistant ? (retry) => retryMessage(message.id, retry, message.parts) : undefined}
                   retryDisabled={streaming || offline}
                 />,
           )}

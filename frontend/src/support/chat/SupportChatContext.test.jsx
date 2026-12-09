@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useEffect, useRef } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SupportChatProvider } from "./SupportChatContext";
@@ -57,6 +58,17 @@ const ReopenChatHarness = () => {
       <button onClick={() => openConversation("c-live")}>Reopen chat</button>
     </>
   );
+};
+
+const CallbackEffectHarness = () => {
+  const { openConversation, newChat } = useSupportChat();
+  const initialCallbacks = useRef({ openConversation, newChat });
+  useEffect(() => {
+    if (initialCallbacks.current.openConversation !== openConversation || initialCallbacks.current.newChat !== newChat) {
+      void openConversation("c-turn");
+    }
+  }, [openConversation, newChat]);
+  return <ChatHarness />;
 };
 
 const renderInProvider = (ui) =>
@@ -150,6 +162,233 @@ describe("support chat state", () => {
 
     expect(await screen.findByText("Partial answer")).toBeInTheDocument();
     expect(screen.getByText("Stopped")).toBeInTheDocument();
+  });
+
+  const stoppedStream = ({ onEvent, signal }) => {
+    onEvent({ type: "conversation", data: '{"conversation_id":"c-turn"}' });
+    onEvent({ type: "token", data: '{"text":"Original partial"}' });
+    return new Promise((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    });
+  };
+  const failedStream = async ({ onEvent }) => {
+    onEvent({ type: "conversation", data: '{"conversation_id":"c-turn"}' });
+    onEvent({ type: "token", data: '{"text":"Original partial"}' });
+    onEvent({ type: "error", data: '{"code":"internal","message":"Failed"}' });
+  };
+  const completedStream = async ({ onEvent }) => {
+    onEvent({ type: "conversation", data: '{"conversation_id":"c-turn"}' });
+    onEvent({ type: "token", data: '{"text":"New answer"}' });
+    onEvent({ type: "done", data: "{}" });
+  };
+  const sendQuestion = (text) => {
+    fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), { target: { value: text } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  };
+  const stopQuestion = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "Stop response" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Regenerate" })).toBeEnabled());
+  };
+
+  it("does not reload a stopped turn when editing starts or ends", async () => {
+    sessionStorage.setItem("support_conversation_id", "c-turn");
+    getConversation.mockResolvedValueOnce({ conversationId: "c-turn", messages: [] });
+    streamChat.mockImplementationOnce(stoppedStream);
+    renderInProvider(<CallbackEffectHarness />);
+    await waitFor(() => expect(getConversation).toHaveBeenCalledTimes(1));
+    await screen.findByText("How can I help?");
+    sendQuestion("Original question");
+    await stopQuestion();
+    fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+    expect(getConversation).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Original question", { selector: "article p" })).toBeInTheDocument();
+    expect(screen.getByText("Original partial")).toBeInTheDocument();
+    expect(screen.getByText("Stopped")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel edit" }));
+    expect(getConversation).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Stopped")).toBeInTheDocument();
+  });
+
+  it("regenerates a stopped turn in the same conversation with a fresh key", async () => {
+    streamChat.mockImplementationOnce(stoppedStream).mockImplementationOnce(completedStream);
+    renderInProvider(<ChatHarness />);
+    sendQuestion("Original question");
+    await stopQuestion();
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+    expect(await screen.findByText("New answer")).toBeInTheDocument();
+    const [original, regenerated] = streamChat.mock.calls.map(([request]) => request);
+    expect(regenerated.message).toBe(original.message);
+    expect(regenerated.conversationId).toBe("c-turn");
+    expect(regenerated.idempotencyKey).not.toBe(original.idempotencyKey);
+    expect(screen.getAllByText("Original question")).toHaveLength(1);
+    expect(screen.queryByText("Original partial")).not.toBeInTheDocument();
+    expect(screen.queryByText("Stopped")).not.toBeInTheDocument();
+  });
+
+  it.each(["stopped", "failed"])("editing a %s turn replaces it with the edited question", async (state) => {
+    streamChat.mockImplementationOnce(state === "stopped" ? stoppedStream : failedStream)
+      .mockImplementationOnce(completedStream);
+    renderInProvider(<ChatHarness />);
+    sendQuestion("Original question");
+    if (state === "stopped") await stopQuestion();
+    else await waitFor(() => expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+    const composer = screen.getByRole("textbox", { name: "Message Support" });
+    expect(composer).toHaveFocus();
+    expect(composer).toHaveValue("Original question");
+    sendQuestion("Edited question");
+    expect(await screen.findByText("New answer")).toBeInTheDocument();
+    expect(screen.getAllByText("Edited question")).toHaveLength(1);
+    expect(screen.queryByText("Original question")).not.toBeInTheDocument();
+    expect(screen.queryByText("Original partial")).not.toBeInTheDocument();
+    expect(streamChat.mock.calls[1][0]).toMatchObject({ message: "Edited question", conversationId: "c-turn" });
+    expect(streamChat.mock.calls[1][0].idempotencyKey).not.toBe(streamChat.mock.calls[0][0].idempotencyKey);
+  });
+
+  it("editing a completed turn adds a new turn and hides actions on older turns", async () => {
+    streamChat.mockImplementationOnce(completedStream).mockImplementationOnce(async ({ onEvent }) => {
+      onEvent({ type: "token", data: '{"text":"Second answer"}' });
+      onEvent({ type: "done", data: "{}" });
+    });
+    renderInProvider(<ChatHarness />);
+    sendQuestion("First question");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit message" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+    sendQuestion("Second question");
+    expect(await screen.findByText("Second answer")).toBeInTheDocument();
+    expect(screen.getByText("First question")).toBeInTheDocument();
+    expect(screen.getByText("New answer")).toBeInTheDocument();
+    expect(screen.getByText("Second question")).toBeInTheDocument();
+    expect(within(screen.getByText("First question").closest("article")).queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Edit message" })).toHaveLength(1);
+  });
+
+  it("disables last-turn controls while regenerating", async () => {
+    let finish;
+    streamChat.mockImplementationOnce(stoppedStream).mockImplementationOnce(({ onEvent }) => new Promise((resolve) => {
+      finish = () => {
+        onEvent({ type: "token", data: '{"text":"New answer"}' });
+        onEvent({ type: "done", data: "{}" });
+        resolve();
+      };
+    }));
+    renderInProvider(<ChatHarness />);
+    sendQuestion("Original question");
+    await stopQuestion();
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+    expect(screen.getByRole("button", { name: "Edit message" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Regenerate" })).not.toBeInTheDocument();
+    finish();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit message" })).toBeEnabled());
+  });
+
+  it("disables Retry and Edit while a failed stream is still active", async () => {
+    let finish;
+    streamChat.mockImplementationOnce(({ onEvent }) => new Promise((resolve) => {
+      onEvent({ type: "error", data: '{"code":"internal","message":"Failed"}' });
+      finish = resolve;
+    }));
+    renderInProvider(<ChatHarness />);
+    sendQuestion("Original question");
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Edit message" })).toBeDisabled();
+    finish();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled());
+  });
+
+  it.each([
+    ["regenerate", false], ["edit", false], ["regenerate", true], ["edit", true],
+  ])("restores a stopped turn when %s gets a 409 (after token: %s)", async (action, afterToken) => {
+    streamChat.mockImplementationOnce(stoppedStream).mockImplementationOnce(async ({ onEvent }) => {
+      if (afterToken) onEvent({ type: "token", data: '{"text":"Replacement partial"}' });
+      throw { status: 409 };
+    });
+    renderInProvider(<ChatHarness />);
+    sendQuestion("Original question");
+    await stopQuestion();
+    if (action === "regenerate") fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+    else {
+      fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+      sendQuestion("Edited question");
+    }
+    expect(await screen.findByText("This conversation is responding. Try again when it finishes.")).toBeInTheDocument();
+    expect(screen.getByText("Original question")).toBeInTheDocument();
+    expect(screen.getByText("Original partial")).toBeInTheDocument();
+    expect(screen.queryByText("Replacement partial")).not.toBeInTheDocument();
+    expect(screen.getByText("Stopped")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Regenerate" })).toBeEnabled();
+    expect(screen.queryByText("Edited question", { selector: "article p" })).not.toBeInTheDocument();
+  });
+
+  it.each(["http", "event", "network", "truncated"])("restores a failed turn and edited text when an edit fails before an answer (%s)", async (kind) => {
+    streamChat.mockImplementationOnce(failedStream);
+    if (kind === "event") streamChat.mockImplementationOnce(async ({ onEvent }) => {
+      onEvent({ type: "tool_status", data: '{"name":"kb_search","status":"started"}' });
+      onEvent({ type: "error", data: '{"code":"internal","message":"Failed again"}' });
+    });
+    else if (kind === "truncated") streamChat.mockResolvedValueOnce();
+    else streamChat.mockRejectedValueOnce(kind === "http" ? { status: 500 } : new Error("Network error"));
+    renderInProvider(<ChatHarness />);
+    sendQuestion("Original question");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+    sendQuestion("Edited question");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Message Support" })).toHaveValue("Edited question"));
+    expect(screen.getByText("Original question")).toBeInTheDocument();
+    expect(screen.getByText("Original partial")).toBeInTheDocument();
+    expect(screen.queryByText("Edited question", { selector: "article p" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Searching documentation")).not.toBeInTheDocument();
+  });
+
+  it("does not put the question in the composer when regeneration fails before an answer", async () => {
+    streamChat.mockImplementationOnce(stoppedStream).mockRejectedValueOnce({ status: 500 });
+    renderInProvider(<ChatHarness />);
+    sendQuestion("Original question");
+    await stopQuestion();
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Regenerate" })).toBeEnabled());
+    expect(screen.getByRole("textbox", { name: "Message Support" })).toHaveValue("");
+    expect(screen.getByText("Original partial")).toBeInTheDocument();
+    expect(screen.getByText("Stopped")).toBeInTheDocument();
+  });
+
+  it.each(["New chat", "Reopen chat"])("%s restores the saved draft when editing", async (action) => {
+    if (action === "Reopen chat") getConversation.mockResolvedValueOnce({ conversationId: "c-live", messages: [] });
+    streamChat.mockImplementationOnce(completedStream);
+    renderInProvider(action === "New chat" ? <NewChatHarness /> : <ReopenChatHarness />);
+    sendQuestion("Original question");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit message" })).toBeEnabled());
+    const composer = screen.getByRole("textbox", { name: "Message Support" });
+    fireEvent.change(composer, { target: { value: "Unsent draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    expect(composer).toHaveValue("Unsent draft");
+    expect(screen.queryByRole("button", { name: "Cancel edit" })).not.toBeInTheDocument();
+    if (action === "Reopen chat") await waitFor(() => expect(getConversation).toHaveBeenCalledWith("c-live"));
+  });
+
+  it.each(["button", "Escape"])("canceling an edit with %s restores the composer draft", async (method) => {
+    streamChat.mockImplementationOnce(completedStream);
+    renderInProvider(<ChatHarness />);
+    sendQuestion("Original question");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit message" })).toBeEnabled());
+    const composer = screen.getByRole("textbox", { name: "Message Support" });
+    fireEvent.change(composer, { target: { value: "Unsent draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+    fireEvent.change(composer, { target: { value: "Changed edit" } });
+    if (method === "button") fireEvent.click(screen.getByRole("button", { name: "Cancel edit" }));
+    else {
+      const onEscape = vi.fn();
+      window.addEventListener("keydown", onEscape);
+      fireEvent.keyDown(composer, { key: "Escape" });
+      window.removeEventListener("keydown", onEscape);
+      expect(onEscape).not.toHaveBeenCalled();
+    }
+    expect(composer).toHaveValue("Unsent draft");
+    expect(screen.getByText("Original question")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel edit" })).not.toBeInTheDocument();
+    expect(streamChat).toHaveBeenCalledOnce();
   });
 
   it("removes the tool status when an error event fails the answer", async () => {
@@ -273,7 +512,7 @@ describe("support chat state", () => {
     },
   );
 
-  it("disables retry while another reply is streaming", async () => {
+  it("hides retry on an older turn while another reply is streaming", async () => {
     let finish;
     streamChat
       .mockImplementationOnce(async ({ onEvent }) => {
@@ -293,9 +532,9 @@ describe("support chat state", () => {
     await waitFor(() => expect(retry).toBeEnabled());
     fireEvent.change(composer, { target: { value: "Second" } });
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-    expect(retry).toBeDisabled();
+    expect(retry).not.toBeInTheDocument();
     finish();
-    await waitFor(() => expect(retry).toBeEnabled());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument());
   });
 
   it("renders the same answer and sources after reopening as during streaming", async () => {
