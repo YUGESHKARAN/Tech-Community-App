@@ -82,9 +82,9 @@ describe("assistant answer text", () => {
       "`**code**`",
       "> **quote**",
       "| **table** | cell |",
-      "**Header** | Value",
-      "--- | ---",
-      "**Row** | Value",
+      "Header | Value",
+      "-- | ---",
+      "Row | Value",
     ].join("\n");
     const { container } = render(<AssistantText text={text} />);
     expect(container.textContent).toBe(text.replaceAll("\n", ""));
@@ -98,6 +98,81 @@ describe("assistant answer text", () => {
         expect(attribute.name === "class" || (element.tagName === "OL" && attribute.name === "start")).toBe(true);
       }
     }
+  });
+
+  it("renders a safe table with inline formatting and escaped pipes", () => {
+    const text = [
+      "| Name | Description |",
+      "| :--- | ---: |",
+      "| **Bold** | <img onerror=alert(1)> |",
+      "| One \\| two | [unsafe](javascript:alert(1)) |",
+    ].join("\n");
+    const { container } = render(<AssistantText text={text} />);
+    expect(container.querySelectorAll("table")).toHaveLength(1);
+    expect(container.querySelector("table").parentElement).toHaveClass("overflow-x-auto");
+    expect([...container.querySelectorAll("th")].map((cell) => cell.textContent)).toEqual(["Name", "Description"]);
+    expect(container.querySelector("td > strong")).toHaveTextContent("Bold");
+    expect(container.querySelectorAll("tbody tr")[1].querySelectorAll("td")[0]).toHaveTextContent("One | two");
+    expect(container.textContent).toContain("<img onerror=alert(1)>");
+    expect(container.textContent).toContain("[unsafe](javascript:alert(1))");
+    expect(container.querySelectorAll("img, a, script, [href], [src], [style]")).toHaveLength(0);
+    for (const element of container.querySelectorAll("*")) {
+      expect(["DIV", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD", "STRONG", "EM"]).toContain(element.tagName);
+      for (const attribute of element.attributes) expect(attribute.name).toBe("class");
+    }
+  });
+
+  it("pads short rows and truncates long rows to the header width", () => {
+    const { container } = render(<AssistantText text={"A | B | C\n--- | --- | ---\nfirst | second\none | two | three | extra"} />);
+    const rows = [...container.querySelectorAll("tbody tr")];
+    expect(rows.map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent)))
+      .toEqual([["first", "second", ""], ["one", "two", "three"]]);
+  });
+
+  it("keeps paragraphs on either side of a table", () => {
+    const { container } = render(<AssistantText text={"Before\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nAfter"} />);
+    expect([...container.querySelectorAll("p")].map((element) => element.textContent)).toEqual(["Before", "After"]);
+    expect([...container.children].map((element) => element.tagName)).toEqual(["P", "DIV", "P"]);
+  });
+
+  it("leaves a missing or invalid delimiter as literal text", () => {
+    const text = "| **Header** | Value |\n| --- | -- |\n| **Body** | item |";
+    const { container } = render(<AssistantText text={text} />);
+    expect(container.querySelector("table")).toBeNull();
+    expect(container.textContent).toBe(text.replaceAll("\n", ""));
+  });
+
+  it.each([
+    ["too many header columns", `${Array(9).fill("a").join(" | ")}\n${Array(9).fill("---").join(" | ")}\n${Array(9).fill("b").join(" | ")}`],
+    ["too many body columns", `A | B\n--- | ---\n${Array(9).fill("b").join(" | ")}`],
+    ["too many rows", `A | B\n--- | ---\n${Array(51).fill("a | b").join("\n")}`],
+  ])("keeps a table with %s literal", (_name, text) => {
+    const { container } = render(<AssistantText text={text} />);
+    expect(container.querySelector("table")).toBeNull();
+    expect(container.textContent).toBe(text.replaceAll("\n", ""));
+  });
+
+  it("accepts the maximum table bounds and a delimiter before any body rows", () => {
+    const header = Array(8).fill("header").join(" | ");
+    const delimiter = Array(8).fill("---").join(" | ");
+    const row = Array(8).fill("value").join(" | ");
+    const { container, rerender } = render(<AssistantText text={`${header}\n${delimiter}`} />);
+    expect(container.querySelectorAll("th")).toHaveLength(8);
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(0);
+    rerender(<AssistantText text={`${header}\n${delimiter}\n${Array(50).fill(row).join("\n")}`} />);
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(50);
+  });
+
+  it("handles a table streamed one character at a time", () => {
+    const text = "Before\n\n| **Head** | Value |\n| --- | --- |\n| One \\| two | Done |\n\nAfter";
+    const { container, rerender } = render(<AssistantText text="" />);
+    let streamed = "";
+    for (const character of text) {
+      streamed += character;
+      expect(() => rerender(<AssistantText text={streamed} />)).not.toThrow();
+    }
+    const complete = render(<AssistantText text={text} />);
+    expect(container.innerHTML).toBe(complete.container.innerHTML);
   });
 
   it("renders incomplete markers literally and formats them once closed", () => {

@@ -78,22 +78,58 @@ const parseInline = (text, start = 0, closing = null, active = []) => {
 const literalLine = (line) =>
   /^\s*(?:#{1,6}(?:\s|$)|>)/.test(line) || /^\s*\|.*\|\s*$/.test(line);
 
+const splitTableRow = (line) => {
+  const cells = [];
+  let cell = "";
+  let separators = 0;
+  for (let index = 0; index < line.length; index += 1) {
+    if (line[index] === "\\" && line[index + 1] === "|") {
+      cell += "|";
+      index += 1;
+    } else if (line[index] === "|") {
+      cells.push(cell.trim());
+      cell = "";
+      separators += 1;
+    } else {
+      cell += line[index];
+    }
+  }
+  if (!separators) return null;
+  cells.push(cell.trim());
+  if (line.trimStart().startsWith("|")) cells.shift();
+  if (line.trimEnd().endsWith("|") && cells[cells.length - 1] === "") cells.pop();
+  return cells;
+};
+
 export default function AssistantText({ text }) {
   if (!text.trim()) return null;
 
   const blocks = [];
   const lines = text.split(/\r\n|\r|\n/);
   const tableLines = new Set();
+  const tables = new Map();
   lines.forEach((line, index) => {
+    const header = index > 0 ? splitTableRow(lines[index - 1]) : null;
+    const delimiter = splitTableRow(line);
     if (
-      index > 0 &&
-      lines[index - 1].includes("|") &&
-      /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line)
+      header && delimiter && delimiter.length > 0 &&
+      delimiter.every((cell) => /^:?-{3,}:?$/.test(cell))
     ) {
       tableLines.add(index - 1);
       tableLines.add(index);
+      let end = index + 1;
       for (let row = index + 1; row < lines.length && lines[row].trim() && lines[row].includes("|"); row += 1) {
         tableLines.add(row);
+        end = row + 1;
+      }
+      const rows = lines.slice(index + 1, end).map(splitTableRow);
+      if (
+        header.length > 0 && header.length <= 8 &&
+        delimiter.length === header.length &&
+        rows.length <= 50 &&
+        rows.every((row) => row && row.length <= 8)
+      ) {
+        tables.set(index - 1, { header, rows, end });
       }
     }
   });
@@ -112,11 +148,20 @@ export default function AssistantText({ text }) {
     }
   };
 
-  lines.forEach((line, index) => {
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const table = tables.get(index);
+    if (table) {
+      flushParagraph();
+      flushList();
+      blocks.push({ type: "table", ...table });
+      index = table.end - 1;
+      continue;
+    }
     if (!line.trim()) {
       flushParagraph();
       flushList();
-      return;
+      continue;
     }
     const match = tableLines.has(index) ? null : line.match(/^ {0,3}(?:(\d+)\. |([-*]) )(.+)$/);
     if (match) {
@@ -135,7 +180,7 @@ export default function AssistantText({ text }) {
       flushList();
       paragraph.push({ text: line.replace(/ {2}$/, ""), literal: tableLines.has(index) });
     }
-  });
+  }
   flushParagraph();
   flushList();
 
@@ -154,6 +199,34 @@ export default function AssistantText({ text }) {
                 </Fragment>
               ))}
             </p>
+          );
+        }
+        if (block.type === "table") {
+          return (
+            <div key={index} className={`${spacing}max-w-full overflow-x-auto`}>
+              <table className="w-full border-collapse text-left text-sm leading-6 text-slate-200">
+                <thead>
+                  <tr>
+                    {block.header.map((cell, cellIndex) => (
+                      <th key={cellIndex} className="border border-white/[0.08] bg-white/[0.04] px-3 py-2 font-semibold">
+                        {parseInline(cell).nodes}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, rowIndex) => (
+                    <tr key={rowIndex}>
+                      {block.header.map((_, cellIndex) => (
+                        <td key={cellIndex} className="border border-white/[0.08] px-3 py-2">
+                          {parseInline(row[cellIndex] || "").nodes}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           );
         }
         const List = block.type;
