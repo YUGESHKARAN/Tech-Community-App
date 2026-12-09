@@ -28,6 +28,7 @@ import useStreak from "../hooks/performanceTracker/useStreak";
 import PerformanceTracker from "../components/performancetracker/PerformanceTracker";
 import ProfilePictureCropper from "../components/ProfilePictureCropper";
 import ProfilePicturePreview from "../components/ProfilePicturePreview";
+import { VscGitStashApply } from "react-icons/vsc";
 
 function ProfilePage() {
   const { logout } = useAuth();
@@ -39,6 +40,7 @@ function ProfilePage() {
   const [authorName, setAuthorName] = useState("");
   const [authorEmail, setAuthorEmail] = useState("");
   const [profileFile, setProfileFile] = useState(null);
+  const [removeProfile, setRemoveProfile] = useState(false);
   const [followers, setFollowers] = useState([]);
   const [following, setFollowing] = useState([]);
   const navigate = useNavigate();
@@ -151,6 +153,7 @@ function ProfilePage() {
 
   const handleCropComplete = (croppedFile) => {
     setProfileFile(croppedFile);
+    setRemoveProfile(false);
     setPreviewImage(URL.createObjectURL(croppedFile));
     setUpdateButton(true);
     setCropFile(null);
@@ -168,6 +171,7 @@ function ProfilePage() {
     formData.append("bio", bioDescription);
 
     if (profileFile) formData.append("profile", profileFile);
+    if (removeProfile) formData.append("removeProfile", "true");
 
     try {
       const response = await axiosInstance.put(
@@ -180,28 +184,29 @@ function ProfilePage() {
         // navigate("/home"); // Redirect to the homepage
         console.log("response", response.data)
         toast.success("Updated !", "Account details updated successfully");
-        if (profileFile) {
-          const savedProfile = response.data.data.profile;
+        if (profileFile || removeProfile) {
+          const savedProfile = response.data.data.profile || "";
           storeItem("profile", savedProfile);
           setAuthor((current) => ({ ...current, profile: savedProfile }));
           setProfileFile(null);
           setPreviewImage(null);
+          setRemoveProfile(false);
         }
         setLinks([]);
         fetchAuthor();
         setLinkId(null); // Reset link ID after submission
         setShowLinkBox(false);
+        setUpdateButton(false);
+        setBioEdit(false);
+        setEditProfile(false);
       }
 
       // console.log("links", links);
     } catch (error) {
       console.log("Error updating profile:", error);
-      toast.error("Error updating profile");
+      toast.error("Error updating profile", error?.response?.data?.message || "Please try again.");
     } finally {
       setLoading(false);
-      setUpdateButton(false);
-      setBioEdit(false);
-      setEditProfile(false);
     }
   };
 
@@ -297,6 +302,53 @@ function ProfilePage() {
   return (
     <>
       <div className=" theme relative text-white">
+         {loading && (
+                      <motion.div
+                        role="status"
+                        aria-live="polite"
+                        aria-label="Updating post"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg:opacity-50 px-6 backdrop-blur-md"
+                      >
+                        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(16,185,129,0.14),_transparent_55%)]" />
+                        <motion.div
+                          initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          transition={{ duration: 0.35, ease: "easeOut" }}
+                          className="relative w-full max-w-sm rounded-lg border border-emerald-400/20 bg-[#0b0f19]/95 p-8 text-center shadow-[0_24px_100px_rgba(0,0,0,0.55)]"
+                        >
+                          <div className="relative mx-auto mb-6 flex h-16 w-16 items-center justify-center">
+                            <motion.span
+                              aria-hidden="true"
+                              animate={{ rotate: 360 }}
+                              transition={{ duration: 2.4, repeat: Infinity, ease: "linear" }}
+                              className="absolute inset-0 rounded-full border-2 border-emerald-400/15 border-t-emerald-400"
+                            />
+                            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-emerald-400/20 bg-emerald-400/10">
+                              <VscGitStashApply className="text-2xl text-emerald-300" />
+                            </span>
+                          </div>
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300/80">
+                            Saving changes
+                          </p>
+                          <h2 className="mt-2 text-xl font-semibold text-white">
+                            Updating your profile
+                          </h2>
+                          <p className="mt-2 text-sm text-gray-400">
+                            Your latest changes are being updated.
+                          </p>
+                          <div className="mt-7 h-1 overflow-hidden rounded-full bg-white/10">
+                            <motion.div
+                              aria-hidden="true"
+                              animate={{ scaleX: [0.18, 0.78, 0.42] }}
+                              transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+                              className="h-full origin-left rounded-full bg-gradient-to-r from-emerald-500 to-teal-300"
+                            />
+                          </div>
+                        </motion.div>
+                      </motion.div>
+                    )}
         <NavBar />
 
         {!loader ? (
@@ -324,6 +376,11 @@ function ProfilePage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.25 }}
                   onClick={() => {
+                    if (editProfile) {
+                      setRemoveProfile(false);
+                      setProfileFile(null);
+                      setPreviewImage(null);
+                    }
                     setEditProfile((prev) => !prev);
                     setBioEdit(false);
                   }}
@@ -401,7 +458,7 @@ function ProfilePage() {
                       alt="Preview"
                       className="w-14 h-14 md:w-24 md:h-24 rounded-full object-cover border md:border-2 border-emerald-500/60"
                     />
-                  ) : author.profile ? (
+                  ) : author.profile && !removeProfile ? (
                     <ProfilePicturePreview
                       src={`https://open-access-blog-image.s3.us-east-1.amazonaws.com/${author.profile}`}
                       alt="Profile"
@@ -416,10 +473,25 @@ function ProfilePage() {
                     <label
                       htmlFor="profile-picture-input"
                       aria-label="Upload and edit profile picture"
-                      className="absolute bottom-0 md:bottom-1 -right-0.5 md:right-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-gray-700 text-emerald-400"
+                      className="absolute bottom-0 md:bottom-1 -right-0.5 md:right-1 flex  md:h-6 md:w-6 h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-white/10 theme md:bg-gray-800 text-emerald-400"
                     >
-                      <MdEdit className="text-xs" />
+                      <MdEdit className="text-[11px] md:text-sm" />
                     </label>
+                  )}
+                  {editProfile && (author.profile || previewImage) && !removeProfile && (
+                    <button
+                      type="button"
+                      aria-label="Remove profile picture"
+                      onClick={() => {
+                        setProfileFile(null);
+                        setPreviewImage(null);
+                        setRemoveProfile(Boolean(author.profile));
+                        setUpdateButton(true);
+                      }}
+                      className="absolute bottom-0 md:bottom-1 -left-0.5 md:left-1 flex md:h-6 md:w-6 h-4 w-4 items-center justify-center rounded-full border border-white/10 theme md:bg-gray-800 text-red-500"
+                    >
+                      <RiDeleteBin6Line className="text-[11px] md:text-sm" />
+                    </button>
                   )}
                 </div>
                 {editProfile && (
@@ -431,6 +503,18 @@ function ProfilePage() {
                       onChange={onImageChange}
                       className="hidden"
                     />
+                    {removeProfile && (
+                      <div className="text-[10px] text-gray-400">
+                        <p>Picture will be removed when saved.</p>
+                        <button
+                          type="button"
+                          onClick={() => setRemoveProfile(false)}
+                          className="hover:text-gray-200 underline"
+                        >
+                          Undo removal
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
                 </div>
@@ -455,7 +539,7 @@ function ProfilePage() {
                           setAuthorName(e.target.value);
                           setUpdateButton(true);
                         }}
-                        className={`w-full px-2 py-2 md:mt-2 text-xs border border-emerald-700 bg-transparent  rounded-lg text-gray-300 outline-none  focus:border-emerald-500/40
+                        className={`w-full px-2 py-2 md:mt-2 text-xs border border-emerald-700 bg-transparent  rounded-lg text-white outline-none  focus:border-emerald-500/40
                         focus:ring-2
                         focus:ring-emerald-500/10
                         transition-all duration-200 placeholder:text-gray-600`}
@@ -953,11 +1037,11 @@ function ProfilePage() {
 
                 {/* ── Submit row ──────────────────────────────────────── */}
                 {updateButton && editProfile && (
-                  <div className="mt-7 md:mt-4 ">
+                  <div className="mt-7 z-0 md:mt-4 ">
                     <button
                       type="submit"
                       disabled={loading || !updateButton}
-                      className={`px-5 py-2.5 text-xs md:text-sm rounded-lg scale-105 ${!loading && 'animate-pulse'} bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors disabled:bg-gray-700/50 disabled:border-none disabled:text-gray-400 disabled:cursor-not-allowed`}
+                      className={`px-5 py-2.5 text-xs md:text-sm rounded-lg scale-105 ${!loading &&  ' animate-pulse'} bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors disabled:bg-gray-700/50 disabled:border-none disabled:text-gray-400 disabled:cursor-not-allowed`}
                     >
                       {loading ? "Updating…" : "Update My Profile"}
                     </button>

@@ -302,7 +302,8 @@ const BannerPreview = ({ form, gradient, loader, userRole, community }) => {
             </div>
           </div>
 
-          <p className="md:text-xs text-[10px] text-white font-semibold max-w-2xl leading-relaxed mb-2 md:mb-2.5">
+          {/* <p className="md:text-xs text-[10px] text-white font-semibold max-w-2xl leading-relaxed mb-2 md:mb-2.5"> */}
+          <p className="md:text-[14px] text-xs px-1.5 md:px-0 text-white  tracking-wide   max-w-2xl md:max-w-6xl leading-relaxed md:leading-[26px] mb-2.5 mt-1 md:mb-3">
             {form.description}
           </p>
 
@@ -678,7 +679,7 @@ const isDirty = useMemo(() => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setPreview(true)}
-              className="flex items-center gap-1.5 text-[10px] md:text-xs font-medium px-2 md:px-3.5 py-1 md:py-2 rounded-lg md rounded-lg:md:rounded-xl border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-colors"
+              className="flex items-center gap-1.5 text-[10px] md:text-xs font-medium px-2 md:px-3.5 py-1.5 md:py-2 rounded-lg md:rounded-xl border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-colors"
             >
               <TbEye className="text-sm" /> Preview
             </button>
@@ -686,7 +687,7 @@ const isDirty = useMemo(() => {
               <button
                 onClick={handleSave}
                 disabled={!isDirty || loading}
-                className="flex items-center gap-1.5 text-[10px] md:text-xs  font-semibold px-3.5 py-1 md:py-2 rounded-lg md rounded-lg:md:rounded-xl text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                className="flex items-center gap-1.5 text-[10px] md:text-xs  font-semibold px-3.5 py-1.5 md:py-2 rounded-lg  md:rounded-xl text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                 style={{
                   background: isDirty && !loading ? gradient.from : undefined,
                 }}

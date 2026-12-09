@@ -46,7 +46,7 @@ function Announcement() {
   const username = getItem("username");
   const email = getItem("email");
   const profile = getItem("profile");
-  const { setAnnouncementUnreadCount } = useContext(GlobalStateContext);
+  const { setAnnouncementUnreadCount, setNotificationUnreadCount } = useContext(GlobalStateContext);
 
  
   const [title, setTitle] = useState("");
@@ -57,6 +57,7 @@ function Announcement() {
   const [currentLinkUrl, setCurrentLinkUrl] = useState("");
   const [showAnnouncement, setShowAnnouncement] = useState(false);
   const [announcement, setAnnouncement] = useState([]);
+  const [profileImageVersion, setProfileImageVersion] = useState(0);
   const [loading, setLoading] = useState(false);
   const role = getItem("role");
   const [communityOptions, setCommunityOptions] = useState([]);
@@ -83,10 +84,12 @@ function Announcement() {
   const fetchAllAnnouncement = async () => {
     try {
       setAnnounceLoading(true);
-      const response = await axiosInstance.get(`/blog/author/${email}`);
-      setAnnouncement(response.data.announcement);
+      const response = await axiosInstance.get("/blog/author/announcement/all");
+      setAnnouncement(response.data.announcements);
+      setProfileImageVersion(Date.now());
     } catch (err) {
-      console.log("error", err);
+      console.error("Error fetching announcements:", err);
+      toast.error("Error", "Unable to fetch announcements.");
     } finally {
       setAnnounceLoading(false);
     }
@@ -119,7 +122,7 @@ function Announcement() {
         console.error("Error marking announcements as read:", error);
         // toast.error("Error", "Unable to mark announcements as read.");
       });
-  }, [setAnnouncementUnreadCount]);
+  }, [setAnnouncementUnreadCount, setNotificationUnreadCount]);
 
   // toggle community selection
   const toggleCommunity = (community) => {
@@ -130,7 +133,7 @@ function Announcement() {
     );
   };
 
-  console.log("username", username)
+  // console.log("username", username)
   const handleSubmit = async (e) => {
     e.preventDefault();
     let errors = {};
@@ -1366,7 +1369,7 @@ function Announcement() {
                         <Link to={`/viewProfile/${item.authorEmail}`}>
                           {item?.profile && item.profile !== "undefined" ? (
                             <img
-                              src={`https://open-access-blog-image.s3.us-east-1.amazonaws.com/${item.profile}`}
+                              src={`https://open-access-blog-image.s3.us-east-1.amazonaws.com/${item.profile}?v=${profileImageVersion}`}
                               alt=""
                               className="
                                 md:w-11 w-7 h-7 md:h-11

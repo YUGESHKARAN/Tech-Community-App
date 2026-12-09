@@ -752,7 +752,7 @@ const getAllAuthorsByDomain = async (req, res) => {
 
 const updateAuthor = async (req, res) => {
   // console.log("updateAuthor called");
-  const { authorname, email, role, techcommunity, links, bio } = req.body;
+  const { authorname, email, role, techcommunity, links, bio, removeProfile } = req.body;
 
   const isNewProfile = req.file ? `${uuidv4()}-${req.file.originalname}` : null;
   try {
@@ -767,6 +767,17 @@ const updateAuthor = async (req, res) => {
     });
     if (!author) {
       return res.status(404).json({ message: "Author not found" });
+    }
+    if (removeProfile !== undefined && !["true", "false"].includes(removeProfile)) {
+      return res.status(400).json({ message: "Invalid profile removal request" });
+    }
+    if (removeProfile === "true") {
+      if (String(author._id) !== String(req.user.authorId)) {
+        return res.status(403).json({ message: "Not authorised to remove this profile picture" });
+      }
+      if (req.file) {
+        return res.status(400).json({ message: "Cannot upload and remove a profile picture together" });
+      }
     }
 
     let parsedLinks = author.personalLinks || [];
@@ -800,7 +811,11 @@ const updateAuthor = async (req, res) => {
     author.email = email;
     author.bio = bio;
 
-    if (isNewProfile) {
+    let removedProfileKey = null;
+    if (removeProfile === "true" && author.profile) {
+      removedProfileKey = author.profile;
+      author.profile = "";
+    } else if (isNewProfile) {
       const profile = author.profile || `${uuidv4()}-${req.file.originalname}`;
       // delete old profile from S3 if one existed
       if (author.profile) {
@@ -823,6 +838,7 @@ const updateAuthor = async (req, res) => {
           Key: profile,
           Body: req.file.buffer,
           ContentType: req.file.mimetype,
+          CacheControl: "no-cache", 
         }),
       );
 
@@ -841,6 +857,27 @@ const updateAuthor = async (req, res) => {
     }
 
     const saved = await author.save();
+    if (removedProfileKey) {
+      try {
+        await s3.send(new DeleteObjectCommand({ Bucket: bucketName, Key: removedProfileKey }));
+      } catch (error) {
+        console.error("Failed to delete profile picture from S3:", error);
+        let rollback;
+        try {
+          rollback = await Author.updateOne(
+            { _id: author._id, tenantId, profile: "" },
+            { $set: { profile: removedProfileKey } },
+          );
+        } catch (rollbackError) {
+          console.error("Failed to restore profile picture reference:", rollbackError);
+          return res.status(500).json({ message: "Profile was updated, but picture removal could not be completed. Refresh and contact support." });
+        }
+        if (rollback.modifiedCount !== 1) {
+          return res.status(500).json({ message: "Profile was updated, but picture removal could not be completed. Refresh and contact support." });
+        }
+        return res.status(500).json({ message: "Unable to remove the profile picture. Your other changes may have been saved; please try again." });
+      }
+    }
     const { password, otp, otpExpiresAt, ...safeData } = saved.toObject();
 
     res
@@ -1262,6 +1299,41 @@ const resetPassword = async (req, res) => {
 // reviewed-----------------------------------------------------------------------
 const getUnreadCount = (messages = []) =>
   messages.filter((message) => message.isRead !== true).length;
+
+const getAnnouncements = async (req, res) => {
+  const { authorId, tenantId } = req.user || {};
+  if (!authorId || !tenantId) {
+    return res.status(401).json({ message: "Authenticated author required" });
+  }
+
+  try {
+    const author = await Author.findOne({ _id: authorId, tenantId })
+      .select("announcement")
+      .lean();
+    if (!author) {
+      return res.status(404).json({ message: "Author not found" });
+    }
+
+    const announcements = author.announcement || [];
+    const senderEmails = [...new Set(announcements.map((item) => item.authorEmail).filter(Boolean))];
+    const senders = senderEmails.length
+      ? await Author.find({ tenantId, email: { $in: senderEmails } })
+          .select("email profile")
+          .lean()
+      : [];
+    const profiles = new Map(senders.map((sender) => [sender.email, sender.profile || ""]));
+
+    return res.status(200).json({
+      announcements: announcements.map((item) => ({
+        ...item,
+        profile: profiles.get(item.authorEmail) || "",
+      })),
+    });
+  } catch (error) {
+    console.error("Error fetching announcements:", error);
+    return res.status(500).json({ message: "Server error" });
+  }
+};
 
 const notificationAuthor = async (req, res) => {
   const { email } = req.params;
@@ -2300,6 +2372,7 @@ module.exports = {
   markMessagesRead,
   notificationAuthorDelete,
   notificationAuthorDeleteAll,
+  getAnnouncements,
   addAnnouncement,
   deleteAnnouncement,
   updateRole,

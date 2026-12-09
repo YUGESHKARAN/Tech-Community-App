@@ -33,7 +33,6 @@ import {
   TbCode,
   TbLink,
   TbBookmark,
-  TbShare,
   TbBlockquote,
   TbList,
 } from "react-icons/tb";
@@ -50,6 +49,7 @@ import * as TbIcons from "react-icons/tb";
 
 import { twMerge } from "tailwind-merge";
 import clsx from "clsx";
+import ShareDiscussionButton from "../components/ShareDiscussionButton";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const S3 = "https://open-access-blog-image.s3.us-east-1.amazonaws.com/";
@@ -921,7 +921,6 @@ function ViewDiscussion() {
   const [replyPage, setReplyPage] = useState(1);
 
   const [showReplyCompose, setShowReplyCompose] = useState(false);
-  const [editingDiscussion, setEditingDiscussion] = useState(false);
   const [discussionBody, setDiscussionBody] = useState("");
   const [discussionLoader, setDiscussionLoader] = useState(false);
   const [repliesLoader, setRepliesLoader] = useState(false);
@@ -1032,7 +1031,7 @@ function ViewDiscussion() {
           {
             label: "Edit",
             icon: <TbPencil className="text-sm" />,
-            onClick: () => setEditingDiscussion(true),
+            onClick: () => navigate(`/discussion/${communityId}/${discussionId}/edit`),
           },
         ]
       : []),
@@ -1335,25 +1334,6 @@ function ViewDiscussion() {
     }
   };
 
-  // ── Edit discussion body ──────────────────────────────────────────────────
-  const handleEditDiscussion = async (newBody) => {
-    setDiscussionBody(newBody);
-    setEditingDiscussion(false);
-    try {
-      const res = await axiosInstance.patch(
-        `/bytes/discuss/${communityId}/discussions/${discussion?._id}`,
-        { body: newBody },
-      );
-
-      if (res.status===200)
-      {
-        toast.success("Edied !", "Discussion edited successfully")
-      }
-    } catch (err) {
-      console.error("Edit discussion error:", err);
-    }
-  };
-
   // ── Delete discussion ─────────────────────────────────────────────────────
   const handleDeleteDiscussion = async () => {
     try {
@@ -1434,7 +1414,7 @@ function ViewDiscussion() {
     <div className="min-h-screen theme text-white flex flex-col">
       <NavBar />
 
-      <div className="flex-grow px-4 md:px-8 max-w-[900px] mx-auto w-full pb-20 pt-4">
+      <div className="flex-grow px-2.5 md:px-8 max-w-[900px] mx-auto w-full pb-20 pt-4">
         {/* ── Back navigation ── */}
         <button
           onClick={() =>
@@ -1480,12 +1460,12 @@ function ViewDiscussion() {
                 }}
               />
               <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_85%_15%,_rgba(255,255,255,.7),_transparent_36%)]" />
-              <div className="relative flex items-center justify-between gap-4 px-5 py-2 md:px-7 md:py-3">
+              <div className="relative flex items-center justify-between gap-4 px-5 py-2.5 md:px-7 md:py-3">
                 <Link
                   to={`/techCommunityDetails/${communityId}`}
                   className="flex min-w-0 items-center gap-3 group"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/15 ring-1 ring-white/20">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg md:rounded-xl bg-black/15 ring-1 ring-white/20">
                     <DomainIcon className="text-xl text-white" />
                   </span>
                   <span className="min-w-0">
@@ -1505,15 +1485,24 @@ function ViewDiscussion() {
                   </span>
                 </Link>
 
-                <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-black/15 px-3 py-1.5 text-[10px] font-medium text-white/75 ring-1 ring-white/15 sm:flex">
-                  <TbMessageCircle className="text-sm" />
-                  Discussion
-                  <span
-                    className={`text-[9px] font-semibold px-1.5 py-0.5 rounded ${cat.bg} ${cat.text}`}
-                  >
-                  {cat.label}
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-black/15 px-3 py-1.5 text-[10px] font-medium text-white/75 ring-1 ring-white/15 sm:flex">
+                    <TbMessageCircle className="text-sm" />
+                    Discussion
+                    <span
+                      className={`text-[9px] font-semibold px-1.5 py-0.5 rounded ${cat.bg} ${cat.text}`}
+                    >
+                      {cat.label}
+                    </span>
                   </span>
-                </span>
+                  <ShareDiscussionButton
+                    communityId={communityId}
+                    discussionId={discussion?._id}
+                    title={discussion?.title}
+                    body={discussionBody}
+                    className="md:bg-black/20 bg-black/15 px-2 md:px-3 py-1 md:py-1.5 text-white md:ring-1 md:ring-white/20 hover:bg-black/20 md:hover:bg-black/35"
+                  />
+                </div>
               </div>
             </div>
 
@@ -1613,14 +1602,6 @@ function ViewDiscussion() {
                   </div>
 
                   {/* body */}
-                  {editingDiscussion ? (
-                    <InlineEdit
-                      // initialValue={discussionBody}
-                      initialValue={discussionBody}
-                      onSave={handleEditDiscussion}
-                      onCancel={() => setEditingDiscussion(false)}
-                    />
-                  ) : (
                     <p
                       className="
                     prose
@@ -1636,7 +1617,6 @@ function ViewDiscussion() {
                     >
                       <RenderTextWithHashtags text={discussionBody} />
                     </p>
-                  )}
 
                   {/* footer stats */}
                   <div className="flex items-center gap-4 mt-4 pt-3 border-t border-white/5 text-[10px] text-gray-500">

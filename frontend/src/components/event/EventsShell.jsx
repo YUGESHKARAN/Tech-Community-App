@@ -62,7 +62,7 @@ export default function EventsShell({ children }) {
                 animate={{ x: 0 }}
                 exit={{ x: "-100%" }}
                 transition={{ duration: DURATION, ease: EASE }}
-                className="absolute inset-y-0 left-0 w-72 max-w-[85vw] overflow-y-auto border-r border-white/10 theme p-4 shadow-2xl"
+                className="absolute inset-y-0 left-0 rounded-br-2xl rounded-tr-2xl  w-72 max-w-[85vw] overflow-y-auto border-r border-white/10 theme p-4 shadow-2xl"
               >
                 <div className="mb-4 flex justify-end">
                   <button

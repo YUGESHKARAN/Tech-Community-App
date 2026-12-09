@@ -30,6 +30,7 @@ import { AiOutlineUsergroupAdd } from "react-icons/ai";
 import { initials, avatarColor } from "../utils/ProfileAvatar";
 import useGetCommunityStats from "../hooks/techCommunity/useGetCommunityStats";
 import { FILTERS } from "../utils/techCommunityFilters";
+import { filterCommunities } from "../utils/filterCommunities";
 import useTopContributors from "../hooks/admins/useTopContributors";
 import { getLast3MonthsName } from "../utils/dateFunction";
 import TopContributorsSkeleton from "../components/loaders/dashboard/TopContributorsSkeleton";
@@ -41,6 +42,8 @@ import { deriveGradient } from "../utils/bannerTheme";
 import PerformanceTracker from "../components/performancetracker/PerformanceTracker";
 import useStreak from "../hooks/performanceTracker/useStreak";
 import { isImpersonating } from "../hooks/director/Useimpersonation";
+import CommunityShareMenu from "../components/CommunityShareMenu";
+import { communityPath } from "../utils/shareCommunity";
 
 const streakSample = {
   currentStreak: 4,
@@ -73,13 +76,14 @@ function TechCommunityLanding() {
   );
 
   // ── real membership toggle logic — unchanged from before ──
-  const { authorCommunity, setAuthorCommunity } = useAuthorCommunity(email);
+  const { setAuthorCommunity } = useAuthorCommunity(email);
   const { communityStats, statsLoader, setcommunityStats, getCommunityStats } =
     useGetCommunityStats();
 
   const loading = false; // swap for your hook's loading flag
 
   const [loadingDomains, setLoadingDomains] = useState(new Set());
+  const [staleDomains, setStaleDomains] = useState(new Set());
   const [activeFilter, setActiveFilter] = useState("all");
   const {streakData, streakLoader, getStreakDetails} = useStreak(authorId)
 
@@ -144,12 +148,11 @@ function TechCommunityLanding() {
   // };
 
   // console.log("communityStats", communityStats);
-  const updateCommunity = async (email, techCommunity) => {
-    if (loadingDomains.has(techCommunity)) return;
+  const updateCommunity = async (email, techCommunity, isJoined) => {
+    if (loadingDomains.has(techCommunity) || staleDomains.has(techCommunity)) return;
+    if (isJoined && !window.confirm(`Leave ${techCommunity}?`)) return;
 
     setLoadingDomains((prev) => new Set(prev).add(techCommunity));
-
-    const isJoined = authorCommunity?.includes(techCommunity);
 
     try {
       const response = await axiosInstance.put(
@@ -187,7 +190,9 @@ function TechCommunityLanding() {
         // getCommunityStats();
       }
     } catch (err) {
-      console.log("error", err);
+      console.error("Unable to update community membership:", err);
+      setStaleDomains((prev) => new Set(prev).add(techCommunity));
+      toast.error("Could not confirm membership change", "Refresh the page to check your membership.");
     } finally {
       setLoadingDomains((prev) => {
         const updated = new Set(prev);
@@ -198,24 +203,7 @@ function TechCommunityLanding() {
   };
 
   const filteredCommunities = useMemo(() => {
-    // const list = [...communities];
-    const list = [...communityStats];
-    switch (activeFilter) {
-      case "trending":
-        return list
-          .filter((c) => c.weeklyPostCount > 0)
-          .sort((a, b) => b.weeklyPostCount - a.weeklyPostCount);
-      case "active":
-        return list.sort(
-          (a, b) => b.memberCount + b.postCount - (a.memberCount + a.postCount),
-        );
-      case "newest":
-        return list.sort(
-          (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
-        );
-      default:
-        return list;
-    }
+    return filterCommunities(communityStats, activeFilter);
   }, [communityStats, activeFilter]);
 
   const yourCommunities = communityStats.filter((c) => c.userRole !== null);
@@ -274,13 +262,32 @@ function TechCommunityLanding() {
     // const Icon = style.icon;
     const Icon = item?.icon ? TbIcons[item.icon] : style.icon;
     const isLoading = loadingDomains.has(item.name);
+    const isStale = staleDomains.has(item.name);
     const bgColor = gradient?.from ?? style.from;
+    const weeklyActivity = [
+      item.weeklyPostCount > 0 && `${item.weeklyPostCount} ${item.weeklyPostCount === 1 ? "post" : "posts"}`,
+      item.weeklyDiscussionCount > 0 && `${item.weeklyDiscussionCount} ${item.weeklyDiscussionCount === 1 ? "discussion" : "discussions"}`,
+      item.weeklyReplyCount > 0 && `${item.weeklyReplyCount} ${item.weeklyReplyCount === 1 ? "reply" : "replies"}`,
+    ].filter(Boolean);
+    const weeklyActivityCount = (item.weeklyPostCount || 0) + (item.weeklyDiscussionCount || 0) + (item.weeklyReplyCount || 0);
 
     return (
       <div className="group  relative theme border border-[#1e293b] rounded-xl overflow-hidden flex flex-col hover:border-white/10 transition-all duration-300">
+        <div className="absolute right-2 top-2 z-30 flex items-center md:gap-1">
+          {item.userRole && (
+            <Link
+              to={communityPath(item?._id)}
+              aria-label={`View ${item.name} community`}
+              className="text-[10px] md:text-[11px] md:font-semibold px-2.5 py-1 rounded-full bg-white/25 text-white"
+            >
+              {item.userRole}
+            </Link>
+          )}
+          <CommunityShareMenu community={item} className="relative" bgClass="" />
+        </div>
         <Link
           // to={`/techDomainDetails/${encodeURIComponent(item.name)}`}
-          to={`/techCommunityDetails/${item?._id}`}
+          to={communityPath(item?._id)}
           className="flex flex-col"
         >
           {/* ── colored banner header ── */}
@@ -292,31 +299,31 @@ function TechCommunityLanding() {
             }}
           >
 
-            <div
-  className="absolute inset-0 pointer-events-none opacity-[0.28]"
-  style={{
-    backgroundImage: `
-      linear-gradient(
-        rgba(255,255,255,0.32) 1px,
-        transparent 1px
-      ),
-      linear-gradient(
-        90deg,
-        rgba(255,255,255,0.32) 1px,
-        transparent 1px
-      )
-    `,
-    backgroundSize: "28px 28px",
-    maskImage:
-      "linear-gradient(to bottom, black 0%, rgba(0,0,0,.85) 65%, transparent 100%)",
-    WebkitMaskImage:
-      "linear-gradient(to bottom, black 0%, rgba(0,0,0,.85) 65%, transparent 100%)",
-  }}
-/>
-            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
-              <Icon className="text-white text-sm md:text-lg" />
+           <div
+            className="absolute inset-0 pointer-events-none opacity-[0.28]"
+            style={{
+              backgroundImage: `
+                linear-gradient(
+                  rgba(255,255,255,0.32) 1px,
+                  transparent 1px
+                ),
+                linear-gradient(
+                  90deg,
+                  rgba(255,255,255,0.32) 1px,
+                  transparent 1px
+                )
+              `,
+              backgroundSize: "28px 28px",
+              maskImage:
+                "linear-gradient(to bottom, black 0%, rgba(0,0,0,.85) 65%, transparent 100%)",
+              WebkitMaskImage:
+                "linear-gradient(to bottom, black 0%, rgba(0,0,0,.85) 65%, transparent 100%)",
+            }}
+          />
+            <div className="w-10 h-10 rounded-lg md:rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+              <Icon className="text-white text-lg md:text-xl" />
             </div>
-            <div className="min-w-0">
+            <div className={`min-w-0 ${item.userRole ? "pr-28" : "pr-10"}`}>
               <h2 className="text-white font-semibold text-base truncate">
                 {item?.name}
               </h2>
@@ -326,12 +333,6 @@ function TechCommunityLanding() {
               </p>
             </div>
 
-            {item.userRole && (
-              <span className="absolute top-3 right-3 text-[10px] md:text-[11px] md:font-semibold px-2.5 py-1 rounded-full bg-white/25 text-white">
-                {/* Coordinator */}
-                {item?.userRole}
-              </span>
-            )}
           </div>
 
           {/* ── stats + avatar stack ── */}
@@ -407,13 +408,13 @@ function TechCommunityLanding() {
 
         {/* ── footer — trend badge + join/leave button ── */}
         <div className="px-4 pb-4 pt-1 md:pt-2 flex items-center justify-between gap-2">
-          {item.weeklyPostCount >= 5 ? (
-            <span className="flex items-center gap-1 text-[10px] md:text-xs md:text-xs md:px-3 py-2 font-semibold px-2.5 py-1 rounded-full bg-green-500/15 text-emerald-400">
-              <TbFlame /> {item.weeklyPostCount} posts this week
+          {weeklyActivityCount >= 5 ? (
+            <span className="flex min-w-0 items-center gap-1 text-[10px] md:text-xs md:text-xs md:px-3 py-2 font-semibold px-2.5 py-1 rounded-full bg-green-500/15 text-emerald-400">
+              <TbFlame className="shrink-0" /> <span>{weeklyActivity.join(" · ")} this week</span>
             </span>
-          ) : item.weeklyPostCount > 0 ? (
-            <span className="flex items-center gap-1 text-[10px] md:text-xs md:px-3 py-2  font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400">
-              <TbFlame /> {item.weeklyPostCount} posts this week
+          ) : weeklyActivityCount > 0 ? (
+            <span className="flex min-w-0 items-center gap-1 text-[10px] md:text-xs md:px-3 py-2  font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400">
+              <TbFlame className="shrink-0" /> <span>{weeklyActivity.join(" · ")} this week</span>
             </span>
           ) : (
             <span className="text-[10px] md:text-xs md:px-3 py-2 font-semibold px-2.5 py-1 rounded-full bg-white/5 text-gray-500">
@@ -431,23 +432,23 @@ function TechCommunityLanding() {
           ) : item.userRole === "member" ? (
             <button
               type="button"
-              onClick={() => updateCommunity(email, item.name)}
-              disabled={isLoading}
-              className="text-xs font-semibold px-3.5 py-1.5 rounded-full border border-white/10 bg-white/5 text-gray-300 disabled:opacity-50"
+              onClick={() => updateCommunity(email, item.name, true)}
+              disabled={isLoading || isStale}
+              className="shrink-0 text-xs font-semibold px-3.5 py-1.5 rounded-full border border-white/10 bg-white/5 text-gray-300 disabled:opacity-50"
             >
-              {isLoading ? "Leaving..." : "✓ Joined"}
+              {isStale ? "Refresh page" : isLoading ? "Leaving..." : "✓ Joined"}
             </button>
           ) : (
             <>
               {role === "student" ? (
                 <button
                   type="button"
-                  onClick={() => updateCommunity(email, item.name)}
-                  disabled={isLoading}
-                  className="text-xs font-semibold px-3.5 py-1.5 rounded-full text-white disabled:opacity-50"
+                  onClick={() => updateCommunity(email, item.name, false)}
+                  disabled={isLoading || isStale}
+                  className="shrink-0 text-xs font-semibold px-3.5 py-1.5 rounded-full text-white disabled:opacity-50"
                   style={{ background: bgColor }}
                 >
-                  {isLoading ? "Joining..." : "+ Join"}
+                  {isStale ? "Refresh page" : isLoading ? "Joining..." : "+ Join"}
                 </button>
               ) : (
                 <div className="text-xs font-semibold px-3.5 py-1.5 border border-neutral-700 rounded-full text-white disabled:opacity-50">
@@ -698,7 +699,9 @@ function TechCommunityLanding() {
                       </motion.div>
                     ) : (
                       <p className="text-xs text-gray-500">
-                        No communities posted anything this week yet.
+                        {activeFilter === "trending"
+                          ? "No communities have new posts or discussions this week."
+                          : "No communities available."}
                       </p>
                     )}
                   </motion.div>

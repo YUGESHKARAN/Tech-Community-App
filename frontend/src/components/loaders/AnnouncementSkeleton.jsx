@@ -3,7 +3,9 @@ const AnnouncementSkeleton = () => {
   return (
     <>
     {Array.from({ length: 1 }).map((_, index) => (
-        <div className="theme border border-slate-800 rounded-lg p-4 md:p-7 space-y-6 animate-pulse">
+        <div
+        key={index}
+         className="theme border border-slate-800 rounded-lg p-4 md:p-7 space-y-6 animate-pulse">
       
       {/* Header */}
       <div className="flex justify-between items-start">

@@ -803,18 +803,61 @@ const updateDiscussion = async (req, res) => {
     }
 
     const update = {};
-    if (title) update.title = title.trim();
-    if (body) update.body = body.trim();
-    if (category) update.category = category;
-    if (tags) update.tags = tags;
-    if (linkedPostId !== undefined) update.linkedPostId = linkedPostId || null;
+    if (title !== undefined) {
+      if (typeof title !== "string" || !title.trim() || title.trim().length > 300)
+        return res.status(400).json({ message: "Title is required and must be at most 300 characters." });
+      update.title = title.trim();
+    }
+    if (body !== undefined) {
+      if (typeof body !== "string" || !body.trim())
+        return res.status(400).json({ message: "Body is required." });
+      update.body = body.trim();
+    }
+    if (category !== undefined) {
+      if (!["qa", "idea", "showcase", "announcement"].includes(category))
+        return res.status(400).json({ message: "Invalid discussion category." });
+      if (category !== "qa" && (discussion.isSolved || discussion.solvedReplyId))
+        return res.status(409).json({ message: "Unmark the accepted answer before changing the category." });
+      update.category = category;
+    }
+    if (tags !== undefined) {
+      if (!Array.isArray(tags) || tags.some((tag) => typeof tag !== "string" || !mongoose.isValidObjectId(tag)))
+        return res.status(400).json({ message: "Invalid discussion tags." });
+      const uniqueTags = [...new Set(tags.map((tag) => tag.toLowerCase()))];
+      const validTags = await CommunityTag.countDocuments({ _id: { $in: uniqueTags }, tenantId, communityId });
+      if (validTags !== uniqueTags.length)
+        return res.status(400).json({ message: "Tags must belong to this community." });
+      update.tags = uniqueTags;
+    }
+    if (linkedPostId !== undefined) {
+      if (linkedPostId !== null && (typeof linkedPostId !== "string" || !mongoose.isValidObjectId(linkedPostId)))
+        return res.status(400).json({ message: "Invalid linked post." });
+      if (linkedPostId && String(discussion.linkedPostId) !== linkedPostId) {
+        const community = await Community.findOne({ _id: communityId, tenantId }, "name slug").lean();
+        const post = community && await Post.exists({
+          _id: linkedPostId,
+          tenantId,
+          category: { $in: [community.name, community.slug].filter(Boolean) },
+        });
+        if (!post)
+          return res.status(400).json({ message: "Linked post must belong to this community." });
+      }
+      update.linkedPostId = linkedPostId;
+    }
 
-    const updated = await Discussion.findByIdAndUpdate(
-      { _id: discussionId, tenantId, communityId },
+    const filter = { _id: discussionId, tenantId, communityId };
+    if (category !== undefined && category !== "qa") {
+      filter.isSolved = { $ne: true };
+      filter.solvedReplyId = null;
+    }
+    const updated = await Discussion.findOneAndUpdate(
+      filter,
       { $set: update },
       { new: true, runValidators: true },
     ).lean();
 
+    if (!updated)
+      return res.status(409).json({ message: "Discussion changed. Reload and try again." });
     res
       .status(200)
       .json({ message: "Discussion updated", discussion: updated });
@@ -968,6 +1011,9 @@ const markSolved = async (req, res) => {
     }
 
     const isSolving = Boolean(solvedReplyId);
+    if (isSolving && discussion.category !== "qa") {
+      return res.status(400).json({ message: "Only Q&A discussions can have an accepted answer." });
+    }
     const previousAnswerId = discussion.solvedReplyId?.toString() || null;
     const nextAnswerId = isSolving ? String(solvedReplyId) : null;
     let answerReply = null;
@@ -1028,9 +1074,8 @@ const markSolved = async (req, res) => {
       (isSolving && !targetWasFlagged);
     const acceptedAnswerChanged =
       isSolving && (previousAnswerId !== nextAnswerId || !targetWasFlagged);
-    const updates = [
-      Discussion.findOneAndUpdate(
-        { _id: discussionId, tenantId, communityId },
+    const updated = await Discussion.findOneAndUpdate(
+        { _id: discussionId, tenantId, communityId, ...(isSolving ? { category: "qa" } : {}) },
         {
           $set: {
             isSolved: isSolving,
@@ -1038,8 +1083,10 @@ const markSolved = async (req, res) => {
           },
         },
         { new: true },
-      ).lean(),
-    ];
+      ).lean();
+    if (!updated)
+      return res.status(409).json({ message: "Discussion changed. Reload and try again." });
+    const updates = [];
 
     if (answerChanged) {
       const previousAnswerFilter = {
@@ -1069,7 +1116,7 @@ const markSolved = async (req, res) => {
       }
     }
 
-    const [updated] = await Promise.all(updates);
+    await Promise.all(updates);
 
     res.status(200).json({
       message: isSolving ? "Marked as solved" : "Marked as unsolved",
