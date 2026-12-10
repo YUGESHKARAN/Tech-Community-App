@@ -61,6 +61,8 @@ import { getItem, removeItem } from "../utils/encode";
 import SearchModal from "../components/SearchModal";
 import useGetRecentHistory from "../hooks/useGetRecentHistory";
 import logNotFound from "../assets/log_not_found.png";
+import SupportNavButton from "../support/components/SupportNavButton";
+import NavTooltip from "./NavTooltip";
 
 function NavBar() {
   const location = useLocation();
@@ -504,12 +506,13 @@ function NavBar() {
     
 
       {/* ================= RIGHT SECTION (DESKTOP + MOBILE SYNCED) ================= */}
-      <div className="flex w-full md:w-fit items-center gap-2 md:gap-4">
+      <div className="flex w-full md:w-fit min-w-0 lg:min-w-[auto] items-center gap-2 md:gap-4">
         <div
           onClick={() => setShowSearchModal(true)}
           className={`
             group
             flex items-center gap-2
+            min-w-0 lg:min-w-[auto]
             justify-center
             md:px-3 px-2  py-1.5
         md:w-[160px]
@@ -591,7 +594,12 @@ function NavBar() {
           </div>
         </div>
         {/* 🔔 Notifications */}
-        <div className="relative hidden lg:block">
+        <div className="group relative hidden lg:block" role="button" tabIndex={0} aria-label="Notifications" onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            toggleNotificationPanel();
+          }
+        }}>
           <RiNotification3Line
             // <RiNotification3Line
             onClick={toggleNotificationPanel}
@@ -602,10 +610,12 @@ function NavBar() {
               {formatCount(notiCount)}
             </span>
           )}
+          <NavTooltip>Notifications</NavTooltip>
         </div>
         <Link
           to="/announcement"
-          className="relative  hidden lg:block rounded-full hover:bg-white/10 transition"
+          aria-label="Announcements"
+          className="group relative  hidden lg:block rounded-full hover:bg-white/10 transition"
         >
           <MdAnnouncement className="text-xl text-white/70 hover:text-white transition-all duration-300 cursor-pointer transition" />
           {announceCount > 0 && (
@@ -613,6 +623,7 @@ function NavBar() {
               {formatCount(announceCount)}
             </span>
           )}
+          <NavTooltip>Announcements</NavTooltip>
         </Link>
 
          {role !== "student" && (
@@ -625,6 +636,7 @@ function NavBar() {
         )}
 
         {/* 👤 USER PILL (DESKTOP) */}
+        <SupportNavButton desktop />
         <Link
           to="/profile"
           className="hidden lg:flex items-center gap-2 px-3 py-1.5
@@ -650,6 +662,7 @@ function NavBar() {
         <div className="relative lg:hidden">
           <RiNotification3Line
             onClick={toggleNotificationPanel}
+            aria-label="Notifications"
             className="text-[27px] text-gray-300 rounded-md p-[5px] border border-neutral-600 hover:text-white transition-all duration-300 cursor-pointer transition"
           />
           {notiCount > 0 && (
@@ -658,6 +671,7 @@ function NavBar() {
             </span>
           )}
         </div>
+        <SupportNavButton />
         <div
           className="
             flex lg:hidden items-center
