@@ -37,7 +37,7 @@ export default function SupportWorkspace() {
     if (!overlay) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    rootRef.current?.focus();
+    rootRef.current?.focus({ preventScroll: true });
     return () => {
       document.body.style.overflow = previousOverflow;
     };
@@ -88,10 +88,10 @@ export default function SupportWorkspace() {
       role={overlay ? "dialog" : undefined}
       aria-modal={overlay ? "true" : undefined}
       aria-label={overlay ? "Support workspace" : undefined}
-      className={`support-surface flex h-[100dvh] flex-col overflow-hidden bg-[#0c0a17] text-slate-100 outline-none [color-scheme:dark] ${
+      className={`support-surface flex flex-col overflow-hidden bg-[#0c0a17] text-slate-100 outline-none [color-scheme:dark] ${
         overlay
-          ? "fixed inset-0 z-[80] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
-          : ""
+          ? "fixed inset-0 top-[var(--impersonation-banner-h,0px)] z-[80] h-[calc(100dvh-var(--impersonation-banner-h,0px))] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+          : "h-[100dvh]"
       }`}
     >
       <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-white/[0.08] px-3 pt-[env(safe-area-inset-top)] sm:px-5 md:pt-0">
@@ -165,7 +165,7 @@ export default function SupportWorkspace() {
               onClick={() => setDrawerOpen(false)}
             />
             <motion.aside
-              className="fixed inset-y-0 left-0 z-50 flex w-[min(86vw,320px)] flex-col border-r border-white/[0.08] bg-[#0c0a17] pt-[env(safe-area-inset-top)] md:hidden"
+              className={`fixed inset-y-0 left-0 z-50 flex w-[min(86vw,320px)] flex-col border-r border-white/[0.08] bg-[#0c0a17] pt-[env(safe-area-inset-top)] md:hidden ${overlay ? "top-[var(--impersonation-banner-h,0px)]" : ""}`}
               initial={{ x: shouldReduceMotion ? 0 : -20, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: shouldReduceMotion ? 0 : -20, opacity: 0 }}

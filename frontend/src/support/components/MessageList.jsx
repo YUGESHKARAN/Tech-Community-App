@@ -89,18 +89,20 @@ export default function MessageList({ compact = false }) {
   } = useSupportChat();
   const lastUserIndex = messages.reduce((last, message, index) => message.role === "user" ? index : last, -1);
   const lastAssistant = lastUserIndex >= 0 && messages[lastUserIndex + 1]?.role === "assistant" ? messages[lastUserIndex + 1] : null;
-  const endRef = useRef(null);
+  const listRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({
-      block: "end",
+    const list = listRef.current;
+    list?.scrollTo({
+      top: list.scrollHeight,
       behavior: shouldReduceMotion ? "auto" : "smooth",
     });
   }, [messages, shouldReduceMotion]);
 
   return (
     <div
+      ref={listRef}
       role="log"
       aria-live="polite"
       aria-label="Support conversation"
@@ -161,7 +163,6 @@ export default function MessageList({ compact = false }) {
           )}
         </div>
       )}
-      <div ref={endRef} />
     </div>
   );
 }

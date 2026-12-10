@@ -25,7 +25,7 @@ export function SupportPanelProvider({ children }) {
         ? triggerRef.current
         : Array.from(document.querySelectorAll('button[aria-controls="support-panel"]'))
           .find((button) => window.getComputedStyle(button).display !== "none");
-      trigger?.focus();
+      trigger?.focus({ preventScroll: true });
     }
   }, [open]);
 

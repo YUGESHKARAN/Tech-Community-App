@@ -89,7 +89,7 @@ describe("support panel entry points", () => {
     expect(panel).not.toHaveAttribute("aria-modal");
     expect(document.body.style.overflow).toBe("");
     expect(page.getAttribute("style")).toBe(initialStyle);
-    expect(panel).toHaveClass("lg:w-[420px]", "h-[100dvh]", "z-[80]");
+    expect(panel).toHaveClass("lg:w-[420px]", "h-[calc(100dvh-var(--impersonation-banner-h,0px))]", "top-[var(--impersonation-banner-h,0px)]", "lg:top-[var(--impersonation-banner-h,0px)]", "z-[80]");
     screen.getByRole("button", { name: "Outside control" }).focus();
     expect(screen.getByRole("button", { name: "Outside control" })).toHaveFocus();
     expect(panel).toBeInTheDocument();
@@ -99,6 +99,29 @@ describe("support panel entry points", () => {
     fireEvent.keyDown(panel, { key: "Escape" });
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it.each([false, true])("keeps page scroll when closing the panel (desktop: %s)", (isDesktop) => {
+    desktop = isDesktop;
+    renderPanel();
+    const scrollY = Object.getOwnPropertyDescriptor(window, "scrollY");
+    Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 1200 });
+    const originalFocus = HTMLElement.prototype.focus;
+    const focus = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (options) {
+      if (!options?.preventScroll) window.scrollY = 0;
+      originalFocus.call(this, options);
+    });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Support" }));
+      const panel = screen.getByRole(isDesktop ? "complementary" : "dialog", { name: "Support chat" });
+      expect(panel).toHaveClass("top-[var(--impersonation-banner-h,0px)]", "h-[calc(100dvh-var(--impersonation-banner-h,0px))]");
+      fireEvent.click(screen.getByRole("button", { name: "Close support" }));
+      expect(window.scrollY).toBe(1200);
+      expect(screen.getByRole("button", { name: "Support" })).toHaveFocus();
+    } finally {
+      focus.mockRestore();
+      Object.defineProperty(window, "scrollY", scrollY);
+    }
   });
 
   it.each([false, true])("Escape cancels editing without closing the panel (desktop: %s)", async (isDesktop) => {

@@ -43,14 +43,14 @@ export default function SupportPanel({ open, onClose }) {
   }, []);
 
   useLayoutEffect(() => {
-    if (open) panelRef.current?.focus();
+    if (open) panelRef.current?.focus({ preventScroll: true });
   }, [open]);
 
   useLayoutEffect(() => {
     if (!open || desktop) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    panelRef.current?.focus();
+    panelRef.current?.focus({ preventScroll: true });
     return () => {
       document.body.style.overflow = previousOverflow;
     };
@@ -113,7 +113,7 @@ export default function SupportPanel({ open, onClose }) {
           role={desktop ? "complementary" : "dialog"}
           aria-modal={desktop ? undefined : "true"}
           aria-label="Support chat"
-          className="support-surface fixed inset-0 z-[80] flex h-[100dvh] w-full max-w-full flex-col overflow-hidden bg-[#0c0a17] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-slate-100 outline-none lg:inset-auto lg:right-0 lg:top-0 lg:w-[420px] lg:border-l lg:border-white/[0.08] lg:pl-0 lg:pr-0 lg:shadow-xl"
+          className="support-surface fixed inset-0 top-[var(--impersonation-banner-h,0px)] z-[80] flex h-[calc(100dvh-var(--impersonation-banner-h,0px))] w-full max-w-full flex-col overflow-hidden bg-[#0c0a17] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-slate-100 outline-none lg:inset-auto lg:right-0 lg:top-[var(--impersonation-banner-h,0px)] lg:w-[420px] lg:border-l lg:border-white/[0.08] lg:pl-0 lg:pr-0 lg:shadow-xl"
         >
           <header className="flex min-h-14 items-center gap-2 border-b border-white/[0.08] px-3 pt-[env(safe-area-inset-top)] lg:pt-0">
             <h1 className="flex-1 text-base font-semibold">Support</h1>

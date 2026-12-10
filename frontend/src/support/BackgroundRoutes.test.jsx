@@ -157,6 +157,36 @@ describe("support workspace overlay", () => {
     expect(window.scrollTo).toHaveBeenCalledTimes(1);
   });
 
+  it.each([false, true])("preserves page scroll when the workspace collapses (desktop: %s)", (isDesktop) => {
+    desktop = isDesktop;
+    renderApp();
+    const scrollY = Object.getOwnPropertyDescriptor(window, "scrollY");
+    Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 1200 });
+    const originalFocus = HTMLElement.prototype.focus;
+    const focus = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (options) {
+      if (!options?.preventScroll) window.scrollY = 0;
+      originalFocus.call(this, options);
+    });
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {
+      window.scrollY = 0;
+    });
+    try {
+      expand();
+      expect(screen.getByRole("dialog", { name: "Support workspace" })).toHaveClass(
+        "top-[var(--impersonation-banner-h,0px)]",
+        "h-[calc(100dvh-var(--impersonation-banner-h,0px))]",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Collapse to Support panel" }));
+      expect(window.scrollY).toBe(1200);
+      expect(window.scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      focus.mockRestore();
+      scrollIntoView.mockRestore();
+      Object.defineProperty(window, "scrollY", scrollY);
+    }
+  });
+
   it("still scrolls to top on a real page change", () => {
     renderApp(["/home"]);
     fireEvent.click(screen.getByRole("link", { name: "Direct support" }));
