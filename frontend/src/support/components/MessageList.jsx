@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useReducedMotion } from "framer-motion";
-import { CircleHelp } from "lucide-react";
+import { CircleHelp, Pencil } from "lucide-react";
 import PropTypes from "prop-types";
 import { AssistantParts } from "../chat/messageParts";
 import { useSupportChat } from "../chat/SupportChatContext";
@@ -21,19 +21,19 @@ AssistantMessage.propTypes = {
 };
 
 const UserMessage = ({ message, assistant, onEdit, onRegenerate, disabled }) => (
-  <article className="ml-auto max-w-[85%] rounded-xl border border-violet-400/15 bg-violet-500/[0.12] px-4 py-3">
+  <article className={`group relative ml-auto max-w-[85%] rounded-xl border border-violet-400/15 bg-violet-500/[0.12] px-4 py-3 ${assistant ? (assistant.stopped ? "pr-36" : "pr-12") : ""}`}>
     <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-100">
       {message.text}
     </p>
     {assistant && (
-      <div className="mt-1 flex justify-end gap-2">
+      <div className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center">
         {assistant.stopped && (
           <button type="button" disabled={disabled} onClick={onRegenerate} className="min-h-11 rounded-lg px-2 text-xs text-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50">
             Regenerate
           </button>
         )}
-        <button type="button" aria-label="Edit message" disabled={disabled} onClick={onEdit} className="min-h-11 rounded-lg px-2 text-xs text-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50">
-          Edit
+        <button type="button" aria-label="Edit message" disabled={disabled} onClick={onEdit} className="flex h-11 w-11 items-center justify-center rounded-lg text-violet-300 opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50 lg:h-8 lg:w-8 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 lg:group-focus-within:opacity-100">
+          <Pencil size={14} aria-hidden="true" />
         </button>
       </div>
     )}
