@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter as Router, Route, Routes } from "react-router-dom";
+import { BrowserRouter as Router, Route } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react"
 import { AuthProvider } from "./AuthContext";
 import ProtectedRoute from "./ProtectedRoutes";
@@ -48,6 +48,7 @@ import { SupportChatProvider } from "./support/chat/SupportChatContext.jsx";
 import { SupportPanelProvider } from "./support/SupportPanelContext.jsx";
 import SupportChatRoot from "./support/SupportChatRoot.jsx";
 import SupportWorkspace from "./support/SupportWorkspace.jsx";
+import BackgroundRoutes from "./support/BackgroundRoutes.jsx";
 function App() {
   // Updated route definitions
 const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
@@ -190,7 +191,7 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
              <ImpersonationBanner />
              <SupportChatProvider>
              <SupportPanelProvider>
-            <Routes>
+            <BackgroundRoutes>
               {/* Public Routes for Login & Register */}
               <Route path="/" element={<Login />} />
               <Route path="/changePassword" element={<ChangePassword />} />
@@ -374,7 +375,7 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
                 }
               />
 
-            </Routes>
+            </BackgroundRoutes>
             <SupportChatRoot />
             </SupportPanelProvider>
             </SupportChatProvider>

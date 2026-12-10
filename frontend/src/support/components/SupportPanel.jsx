@@ -97,7 +97,9 @@ export default function SupportPanel({ open, onClose }) {
   }, [desktop, onClose, open]);
 
   const openWorkspace = () => {
-    navigate("/support", { state: { returnTo: location.pathname } });
+    navigate("/support", {
+      state: { backgroundLocation: location, returnTo: location.pathname },
+    });
   };
 
   return (

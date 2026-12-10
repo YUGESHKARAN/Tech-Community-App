@@ -1,9 +1,9 @@
 // ScrollToHash.jsx
 import { useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import useEffectiveLocation from "./useEffectiveLocation";
 
 export default function ScrollToHash() {
-  const { hash } = useLocation();
+  const { hash } = useEffectiveLocation();
 
   useEffect(() => {
     if (!hash) return;
