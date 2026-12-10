@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Link, MemoryRouter, Route, UNSAFE_NavigationContext as NavigationContext, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useContext } from "react";
 import { SupportChatProvider } from "./chat/SupportChatContext";
@@ -12,6 +12,7 @@ import ScrollTop from "../components/ScrollTop";
 import ScrollToHash from "../utils/ScrollToHash";
 import SupportWorkspace from "./SupportWorkspace";
 import { getConversation, listConversations } from "./api/conversationAdapter";
+import { streamChat } from "./api/supportClient";
 
 vi.mock("../AuthContext", () => ({
   useAuth: () => ({ isAuthenticated: true }),
@@ -108,6 +109,30 @@ afterEach(() => {
 });
 
 describe("support workspace overlay", () => {
+  it("keeps an inline edit and composer draft across expansion, and Escape cancels only the edit", async () => {
+    streamChat.mockImplementationOnce(async ({ onEvent }) => {
+      onEvent({ type: "token", data: '{"text":"Answer"}' });
+      onEvent({ type: "done", data: "{}" });
+    });
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Support" }));
+    const composer = screen.getByRole("textbox", { name: "Message Support" });
+    fireEvent.change(composer, { target: { value: "Question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit message" })).toBeEnabled());
+    fireEvent.change(composer, { target: { value: "Composer draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Edit message text" }), { target: { value: "Inline draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Expand support workspace" }));
+    const editor = screen.getByRole("textbox", { name: "Edit message text" });
+    expect(editor).toHaveValue("Inline draft");
+    expect(screen.getByRole("textbox", { name: "Message Support" })).toHaveValue("Composer draft");
+    fireEvent.keyDown(editor, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Edit message text" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Support workspace" })).toBeInTheDocument();
+    expect(screen.getByText("Question")).toBeInTheDocument();
+  });
+
   it("keeps the page behind mounted, with its state and URL, on Expand", () => {
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Count 0" }));

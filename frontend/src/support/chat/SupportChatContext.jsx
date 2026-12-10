@@ -21,6 +21,7 @@ import {
 } from "./messageParts";
 import { getAuthToken } from "../../utils/authToken";
 import { useConversationHistory } from "./useConversationHistory";
+import { MAX_MESSAGE_LENGTH } from "./messageLimits";
 
 const SupportChatContext = createContext(null);
 const CONVERSATION_STORAGE_KEY = "support_conversation_id";
@@ -70,7 +71,6 @@ export const SupportChatProvider = ({ children }) => {
   const [messages, setMessages] = useState([]);
   const [streaming, setStreaming] = useState(false);
   const [streamingConversationId, setStreamingConversationId] = useState(null);
-  const [sendError, setSendError] = useState("");
   const [composerValue, setComposerValue] = useState("");
   const [editing, setEditing] = useState(null);
   const [composerFocusVersion, setComposerFocusVersion] = useState(0);
@@ -143,7 +143,6 @@ export const SupportChatProvider = ({ children }) => {
   }, []);
 
   const openConversation = useCallback(async (id) => {
-    if (editingRef.current) setComposerValue(editingRef.current.draft);
     updateEditing(null);
     const requestId = ++conversationLoadRequestRef.current;
     setLoadingConversation(true);
@@ -207,8 +206,6 @@ export const SupportChatProvider = ({ children }) => {
     setStreamingConversationId(null);
     setStreaming(false);
     setLoadingConversation(false);
-    setSendError("");
-    if (editingRef.current) setComposerValue(editingRef.current.draft);
     updateEditing(null);
     setReconnectAvailable(false);
     setHistoryError(null);
@@ -227,25 +224,21 @@ export const SupportChatProvider = ({ children }) => {
     if (!isAuthenticated) resetHistory();
   }, [isAuthenticated, resetHistory]);
 
-  const sendMessage = useCallback(async (rawMessage, retry = null) => {
+  const sendMessage = useCallback(async (rawMessage, retry = null, retryAllErrors = false) => {
     const message = rawMessage.trim();
-    if (!message || message.length > 2000 || streamingRef.current || offline) return;
+    if (!message || rawMessage.length > MAX_MESSAGE_LENGTH || streamingRef.current || offline) return;
     if (retry && retry.conversationId !== conversationIdRef.current) return;
 
     const userMessageId = retry ? retry.userMessageId : crypto.randomUUID();
     const assistantMessageId = retry ? retry.assistantMessageId : crypto.randomUUID();
     const requestConversationId = retry ? retry.conversationId : conversationId;
     let streamConversationId = requestConversationId;
-    let receivedAnswer = false;
-    let restored = false;
-    const restoreReplacement = () => {
-      restored = true;
-      setMessages((current) => current.map((item) => {
-        if (item.id === assistantMessageId) return retry.previousAssistant;
-        if (item.id === userMessageId) return retry.previousUser;
-        return item;
-      }));
-    };
+    const retryData = () => ({
+      message,
+      conversationId: streamConversationId,
+      userMessageId,
+      retryAllErrors: Boolean(retry?.retryAllErrors || retryAllErrors),
+    });
     const controller = new AbortController();
     controllerRef.current = controller;
     assistantMessageIdRef.current = assistantMessageId;
@@ -253,7 +246,6 @@ export const SupportChatProvider = ({ children }) => {
     streamingRef.current = true;
     streamingConversationIdRef.current = requestConversationId;
     setStreamingConversationId(requestConversationId);
-    setSendError("");
     setReconnectAvailable(false);
     setHistoryError(null);
     setStreaming(true);
@@ -301,7 +293,6 @@ export const SupportChatProvider = ({ children }) => {
             return;
           }
           if (type === "done") {
-            receivedAnswer = true;
             streamFinishedRef.current = true;
             updateAssistant(removeToolStatus);
             return;
@@ -310,18 +301,12 @@ export const SupportChatProvider = ({ children }) => {
             const mappedMessage = getErrorMessage(
               new SupportApiError(data.code, data.message),
             );
-            if (retry?.restoreOnFailure && !receivedAnswer) {
-              restoreReplacement();
-              setSendError(mappedMessage);
-              streamFinishedRef.current = true;
-              return;
-            }
             updateAssistant((parts) =>
               applyMessageEvent(removeToolStatus(parts), "error", {
                 code: data.code,
                 message: mappedMessage,
-                ...(!["unauthorized", "validation"].includes(data.code) && {
-                  retry: { message, conversationId: streamConversationId },
+                ...((retry?.retryAllErrors || retryAllErrors || !["unauthorized", "validation"].includes(data.code)) && {
+                  retry: retryData(),
                 }),
               }),
             );
@@ -329,56 +314,50 @@ export const SupportChatProvider = ({ children }) => {
             return;
           }
 
-          if (type === "token" && data.text) receivedAnswer = true;
           updateAssistant((parts) => applyMessageEvent(parts, type, data));
         },
       });
 
       if (!controller.signal.aborted && !streamFinishedRef.current) {
-        if (retry?.restoreOnFailure && !receivedAnswer) {
-          restoreReplacement();
-          setSendError("The response ended before it finished.");
-        }
         setReconnectAvailable(Boolean(conversationIdRef.current));
-        if (!conversationIdRef.current && !(retry?.restoreOnFailure && !receivedAnswer)) {
-          updateAssistant((parts) =>
-            applyMessageEvent(parts, "error", {
-              code: "internal",
-              message: "The response ended before it finished.",
-            }),
-          );
-        }
+        updateAssistant((parts) =>
+          applyMessageEvent(removeToolStatus(parts), "error", {
+            code: "internal",
+            message: "The response ended before it finished.",
+            retry: retryData(),
+          }),
+        );
       }
     } catch (error) {
       if (!controller.signal.aborted) {
         controller.abort();
         if (error?.status === 409 || error?.response?.status === 409) {
-          setMessages((current) => retry
-            ? current.map((item) => {
-              if (item.id === assistantMessageId) return retry.previousAssistant || { ...item, parts: retry.previousParts };
-              if (item.id === userMessageId && retry.previousUser) return retry.previousUser;
-              return item;
-            })
-            : current.filter(
-              (item) => item.id !== userMessageId && item.id !== assistantMessageId,
-            ));
-          setSendError(ACTIVE_STREAM_CONFLICT_MESSAGE);
-          return "conflict";
-        }
-        const messageText = getErrorMessage(error);
-        if (retry?.restoreOnFailure && !receivedAnswer) {
-          restoreReplacement();
-          setSendError(messageText);
+          setMessages((current) => current.map((item) => {
+            if (item.id !== assistantMessageId) return item;
+            const previous = retry?.previousAssistant || item;
+            return {
+              ...previous,
+              parts: applyMessageEvent(removeToolStatus(previous.parts), "error", {
+                code: "conflict",
+                message: ACTIVE_STREAM_CONFLICT_MESSAGE,
+                retry: retryData(),
+              }),
+            };
+          }));
         } else {
+          const messageText = getErrorMessage(error);
           updateAssistant((parts) =>
-            applyMessageEvent(parts, "error", {
+            applyMessageEvent(removeToolStatus(parts), "error", {
               code: error.code || "internal",
               message: messageText,
+              ...((retry?.retryAllErrors || retryAllErrors || ((error?.status ?? error?.response?.status) !== 401 && error?.code !== "unauthorized" && error?.code !== "validation")) && {
+                retry: retryData(),
+              }),
             }),
           );
-        }
-        if (error?.status == null && error?.response?.status == null) {
-          setReconnectAvailable(Boolean(conversationIdRef.current));
+          if (error?.status == null && error?.response?.status == null) {
+            setReconnectAvailable(Boolean(conversationIdRef.current));
+          }
         }
       }
     } finally {
@@ -390,11 +369,10 @@ export const SupportChatProvider = ({ children }) => {
         controllerRef.current = null;
       }
     }
-    if (restored) return "restored";
   }, [conversationId, offline, saveConversationId, updateAssistant]);
 
-  const retryMessage = useCallback((assistantMessageId, retry, previousParts) =>
-    sendMessage(retry.message, { ...retry, assistantMessageId, previousParts }),
+  const retryMessage = useCallback((assistant, retry) =>
+    sendMessage(retry.message, { ...retry, assistantMessageId: assistant.id, previousAssistant: assistant }),
   [sendMessage]);
 
   const replaceTurn = useCallback((user, assistant, text) =>
@@ -402,32 +380,43 @@ export const SupportChatProvider = ({ children }) => {
       conversationId: conversationIdRef.current,
       userMessageId: user.id,
       assistantMessageId: assistant.id,
-      previousUser: user,
       previousAssistant: assistant,
-      restoreOnFailure: true,
+      retryAllErrors: true,
     }), [sendMessage]);
 
   const startEditing = useCallback((user, assistant) => {
     if (streamingRef.current) return;
-    updateEditing({ user, assistant, draft: editingRef.current ? editingRef.current.draft : composerValue });
-    setComposerValue(user.text);
-    setComposerFocusVersion((version) => version + 1);
-  }, [composerValue, updateEditing]);
+    updateEditing({ user, assistant, text: user.text });
+  }, [updateEditing]);
 
   const cancelEditing = useCallback(() => {
-    if (!editing) return;
-    setComposerValue(editing.draft);
     updateEditing(null);
-  }, [editing, updateEditing]);
+  }, [updateEditing]);
 
-  const submitComposer = useCallback(async (message) => {
-    if (!editing) return sendMessage(message);
-    const { user, assistant } = editing;
+  const setEditingText = useCallback((text) => {
+    if (editingRef.current) updateEditing({ ...editingRef.current, text });
+  }, [updateEditing]);
+
+  const submitEdit = useCallback(() => {
+    const current = editingRef.current;
+    if (!current || !current.text.trim() || current.text.length > MAX_MESSAGE_LENGTH || streamingRef.current || offline) return;
     updateEditing(null);
-    return assistant.stopped || assistant.parts.some((part) => part.type === "error")
-      ? replaceTurn(user, assistant, message)
-      : sendMessage(message);
-  }, [editing, replaceTurn, sendMessage, updateEditing]);
+    return current.assistant.stopped || current.assistant.parts.some((part) => part.type === "error")
+      ? replaceTurn(current.user, current.assistant, current.text)
+      : sendMessage(current.text, null, true);
+  }, [offline, replaceTurn, sendMessage, updateEditing]);
+
+  useEffect(() => {
+    if (!editing) return undefined;
+    const handleEscape = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelEditing();
+    };
+    window.addEventListener("keydown", handleEscape, true);
+    return () => window.removeEventListener("keydown", handleEscape, true);
+  }, [editing, cancelEditing]);
 
   const stopStreaming = useCallback(() => {
     if (!controllerRef.current) return;
@@ -464,14 +453,14 @@ export const SupportChatProvider = ({ children }) => {
     offline,
     role,
     sessionStorageError,
-    sendError,
     composerFocusVersion,
     composerValue,
     setComposerValue,
     editing,
     startEditing,
     cancelEditing,
-    submitComposer,
+    setEditingText,
+    submitEdit,
     replaceTurn,
     focusComposer: () => setComposerFocusVersion((version) => version + 1),
     ...historyStore,
@@ -492,13 +481,13 @@ export const SupportChatProvider = ({ children }) => {
     offline,
     role,
     sessionStorageError,
-    sendError,
     composerFocusVersion,
     composerValue,
     editing,
     startEditing,
     cancelEditing,
-    submitComposer,
+    setEditingText,
+    submitEdit,
     replaceTurn,
     historyStore,
     sendMessage,

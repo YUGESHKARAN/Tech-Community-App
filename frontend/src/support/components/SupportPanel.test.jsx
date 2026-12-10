@@ -138,8 +138,9 @@ describe("support panel entry points", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Edit message" })).toBeEnabled());
     fireEvent.change(composer, { target: { value: "Unsent draft" } });
     fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
-    fireEvent.change(composer, { target: { value: "Changed question" } });
-    fireEvent.keyDown(composer, { key: "Escape" });
+    const editor = screen.getByRole("textbox", { name: "Edit message text" });
+    fireEvent.change(editor, { target: { value: "Changed question" } });
+    fireEvent.keyDown(editor, { key: "Escape" });
     expect(composer).toHaveValue("Unsent draft");
     expect(screen.getByText("Question", { selector: "article p" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel edit" })).not.toBeInTheDocument();

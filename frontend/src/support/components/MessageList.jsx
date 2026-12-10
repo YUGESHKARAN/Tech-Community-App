@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useReducedMotion } from "framer-motion";
 import { CircleHelp, Pencil } from "lucide-react";
 import PropTypes from "prop-types";
 import { AssistantParts } from "../chat/messageParts";
 import { useSupportChat } from "../chat/SupportChatContext";
 import { getStarterQuestions } from "../chat/starterQuestions";
+import { MAX_MESSAGE_LENGTH } from "../chat/messageLimits";
 
 const AssistantMessage = ({ message, onRetry, retryDisabled }) => (
   <article className="max-w-[95%]">
@@ -20,30 +21,82 @@ AssistantMessage.propTypes = {
   retryDisabled: PropTypes.bool.isRequired,
 };
 
-const UserMessage = ({ message, assistant, onEdit, onRegenerate, disabled }) => (
-  <article className={`group relative ml-auto max-w-[85%] rounded-xl border border-violet-400/15 bg-violet-500/[0.12] px-4 py-3 ${assistant ? (assistant.stopped ? "pr-36" : "pr-12") : ""}`}>
-    <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-100">
-      {message.text}
-    </p>
-    {assistant && (
-      <div className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center">
-        {assistant.stopped && (
-          <button type="button" disabled={disabled} onClick={onRegenerate} className="min-h-11 rounded-lg px-2 text-xs text-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50">
-            Regenerate
-          </button>
-        )}
-        <button type="button" aria-label="Edit message" disabled={disabled} onClick={onEdit} className="flex h-11 w-11 items-center justify-center rounded-lg text-violet-300 opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50 lg:h-8 lg:w-8 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 lg:group-focus-within:opacity-100">
-          <Pencil size={14} aria-hidden="true" />
-        </button>
-      </div>
-    )}
-  </article>
-);
+const UserMessage = ({ message, assistant, editing, onEdit, onRegenerate, onChangeEdit, onSaveEdit, onCancelEdit, disabled }) => {
+  const textareaRef = useRef(null);
+  const isEditing = editing?.user.id === message.id;
+  const sendsNewQuestion = isEditing && !editing.assistant.stopped && !editing.assistant.parts.some((part) => part.type === "error");
+
+  useLayoutEffect(() => {
+    if (!isEditing) return;
+    const textarea = textareaRef.current;
+    textarea.focus({ preventScroll: true });
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+  }, [isEditing]);
+
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`;
+    textarea.style.overflowY = textarea.scrollHeight > 200 ? "auto" : "hidden";
+  }, [editing?.text, isEditing]);
+
+  return (
+    <article className={`group relative ml-auto rounded-xl border border-violet-400/15 bg-violet-500/[0.12] px-4 py-3 ${isEditing ? "w-full max-w-[720px]" : `max-w-[85%] ${assistant ? (assistant.stopped ? "pr-36" : "pr-12") : ""}`}`}>
+      {isEditing ? (
+        <form onSubmit={(event) => { event.preventDefault(); onSaveEdit(); }}>
+          <textarea
+            ref={textareaRef}
+            aria-label="Edit message text"
+            className="block min-h-11 w-full resize-none bg-transparent text-sm leading-6 text-slate-100 focus:outline-none"
+            rows={1}
+            value={editing.text}
+            onChange={(event) => onChangeEdit(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                if (!disabled && editing.text.trim() && editing.text.length <= MAX_MESSAGE_LENGTH) onSaveEdit();
+              }
+            }}
+          />
+          {sendsNewQuestion && <p className="mt-1 text-xs text-slate-400">The original answer stays; this sends a new question.</p>}
+          {editing.text.length >= 1800 && <p className="mt-1 text-right text-xs text-slate-400">{editing.text.length}/2,000</p>}
+          <div className="mt-2 flex flex-wrap justify-end gap-2">
+            <button type="button" aria-label="Cancel edit" onClick={onCancelEdit} className="min-h-11 rounded-lg px-3 text-xs text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40">Cancel</button>
+            <button type="submit" disabled={disabled || !editing.text.trim() || editing.text.length > MAX_MESSAGE_LENGTH} className="min-h-11 rounded-lg bg-violet-500 px-3 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50">
+              {sendsNewQuestion ? "Send as new question" : "Save"}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-100">{message.text}</p>
+          {assistant && (
+            <div className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center">
+              {assistant.stopped && (
+                <button type="button" disabled={disabled} onClick={onRegenerate} className="min-h-11 rounded-lg px-2 text-xs text-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50">
+                  Regenerate
+                </button>
+              )}
+              <button type="button" aria-label="Edit message" disabled={disabled} onClick={onEdit} className="flex h-11 w-11 items-center justify-center rounded-lg text-violet-300 opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50 lg:h-8 lg:w-8 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 lg:group-focus-within:opacity-100">
+                <Pencil size={14} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </article>
+  );
+};
 UserMessage.propTypes = {
   message: PropTypes.object.isRequired,
   assistant: PropTypes.object,
+  editing: PropTypes.object,
   onEdit: PropTypes.func,
   onRegenerate: PropTypes.func,
+  onChangeEdit: PropTypes.func,
+  onSaveEdit: PropTypes.func,
+  onCancelEdit: PropTypes.func,
   disabled: PropTypes.bool,
 };
 
@@ -86,6 +139,10 @@ export default function MessageList({ compact = false }) {
     offline,
     startEditing,
     replaceTurn,
+    editing,
+    setEditingText,
+    submitEdit,
+    cancelEditing,
   } = useSupportChat();
   const lastUserIndex = messages.reduce((last, message, index) => message.role === "user" ? index : last, -1);
   const lastAssistant = lastUserIndex >= 0 && messages[lastUserIndex + 1]?.role === "assistant" ? messages[lastUserIndex + 1] : null;
@@ -137,15 +194,19 @@ export default function MessageList({ compact = false }) {
                   key={message.id}
                   message={message}
                   assistant={index === lastUserIndex ? lastAssistant : null}
+                  editing={editing}
                   disabled={streaming || offline}
                   onEdit={() => startEditing(message, lastAssistant)}
                   onRegenerate={() => replaceTurn(message, lastAssistant, message.text)}
+                  onChangeEdit={setEditingText}
+                  onSaveEdit={submitEdit}
+                  onCancelEdit={cancelEditing}
                 />
               : <AssistantMessage
                   key={message.id}
                   message={message}
-                  onRetry={message === lastAssistant ? (retry) => retryMessage(message.id, retry, message.parts) : undefined}
-                  retryDisabled={streaming || offline}
+                  onRetry={message === lastAssistant ? (retry) => retryMessage(message, retry) : undefined}
+                  retryDisabled={streaming || offline || Boolean(editing)}
                 />,
           )}
           {reconnectAvailable && (
