@@ -106,6 +106,28 @@ Never rely on colour alone. Every chip carries its text label.
 
 **Escalation banner.** On the `escalated` event: "A maintainer has been notified." and the composer stays usable.
 
+**Launch flag (rollout).** The widget ships dark and is opened in stages with three build-time variables (see `.env.example`):
+
+- `VITE_SUPPORT_MODE`: `off`, `coming_soon` or `live`. Unset or any other value means `off`.
+- `VITE_SUPPORT_API_URL`: the Support API base URL. There is no localhost fallback in production builds; a local `.env` supplies it for development.
+- `VITE_SUPPORT_LIVE_ROLES`: comma-separated roles (trimmed, case-insensitive) that get the real chat while the mode is `coming_soon`. It is ignored when the mode is `live`.
+
+`getSupportMode(role)` in `src/support/supportMode.js` resolves the effective mode: `off` gives `off`. `live` gives `live` only when the API URL is set, otherwise `coming_soon`. `coming_soon` gives `live` only when the role is listed and the API URL is set, otherwise `coming_soon`. The role is the REAL logged-in role: while a director impersonates a tenant, the stored `role` is the tenant's, so the director's own role is read from the impersonation backup instead.
+
+| Effective mode | Behaviour |
+| --- | --- |
+| `off` | No navbar icon, no panel, no fallback button. `/support` redirects to `/home`. |
+| `coming_soon` | The navbar icon (aria-label "Support, coming soon", tooltip "Support (coming soon)") carries a small "Soon" dot and opens the same panel container (420 px overlay on desktop, full screen on mobile, same focus, Escape and dialog rules) with the launch card. No Expand button, tabs or History. `/support` shows the same card with a Close action that goes to `/home`. The fallback button on `/director` and `/director/team` follows the same mode. |
+| `live` | The full widget described above. |
+
+In `off` and `coming_soon` the chat provider is inert: it reads no sessionStorage and calls no conversation list, `getConversation` or `streamChat`.
+
+Rollout stages: (1) `off` while the code is merged and deployed; (2) `coming_soon` for everyone, optionally with `VITE_SUPPORT_LIVE_ROLES` to let a pilot role use the real chat; (3) `live` for everyone, once the API URL is set.
+
+**Launch card.** Same violet AI surface and tokens, no new accent, library or icon set. Content: pill "Launching soon"; title "BytesBase Support is coming soon"; body "An assistant that answers your questions about BytesBase using our official documents, with sources you can check."; three cards ("Instant answers", "Built for your role", "Human help when needed", each with its one-line description); a three-step strip "Answers" (In progress), "Tickets" (Next), "Integrations" (Later) with no dates; and a "Got it" button that closes it ("Close" on `/support`). There is no "Notify me" button and no form. A soft violet glow behind the Support icon and a subtle shimmer are switched off when the user prefers reduced motion. Safe-area padding on mobile, 44 px touch targets, 4.5:1 text contrast.
+
+**Stream comments.** The API sends `: keep-alive` comment lines while an answer is pending. The SSE parser ignores every line that starts with `:`, so they never become an event, an error or an empty token.
+
 ## 5. Admin ticket queue (admin)
 
 - Screen in the admin area, following the existing admin navigation conventions. Table of pending tenant tickets: title, type, requester role, age, status. Row opens a detail drawer.

@@ -73,6 +73,41 @@ describe("SSE parsing", () => {
     });
   });
 
+  it("ignores keep-alive comment lines between and inside chunks without changing the answer", async () => {
+    const frames = [
+      ": keep-alive\n\n",
+      'event: token\ndata: {"text":"Hello "}\n\n',
+      ": keep-alive\n\n",
+      ": keep-alive\n\n",
+      'event: token\ndata: {"text":"world"}\n\n',
+      ": keep-alive\n\n",
+      'event: done\ndata: {"message_id":"m-1"}\n\n',
+      ": keep-alive\n\n",
+    ].join("");
+    const bytes = new TextEncoder().encode(frames);
+    // Split in the middle of the first keep-alive and in the middle of a later one.
+    const cuts = [4, frames.indexOf("alive", 30) + 2];
+    const chunks = [bytes.slice(0, cuts[0]), bytes.slice(cuts[0], cuts[1]), bytes.slice(cuts[1])];
+    const stream = {
+      getReader: () => ({
+        read: async () => chunks.length
+          ? { done: false, value: chunks.shift() }
+          : { done: true },
+      }),
+    };
+
+    const events = [];
+    await parseSseStream(stream, (event) => events.push(event));
+    expect(events.map((event) => event.type)).toEqual(["token", "token", "done"]);
+
+    let parts = [];
+    events.forEach((event) => {
+      parts = applyMessageEvent(parts, event.type, JSON.parse(event.data));
+    });
+    expect(parts.map((part) => part.type)).toEqual(["text"]);
+    expect(parts[0].text).toBe("Hello world");
+  });
+
   it("ignores unknown events and replaces keyed parts without moving them", () => {
     let parts = [];
     parts = applyMessageEvent(parts, "token", { text: "First " });

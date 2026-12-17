@@ -63,11 +63,8 @@ const toMessageItems = (messages) =>
     stopped: false,
   }));
 
-export const SupportChatProvider = ({ children }) => {
-  const [storedConversation] = useState(readStoredConversation);
-  const [conversationId, setConversationId] = useState(
-    storedConversation.conversationId,
-  );
+export const SupportChatProvider = ({ children, enabled = true }) => {
+  const [conversationId, setConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [streaming, setStreaming] = useState(false);
   const [streamingConversationId, setStreamingConversationId] = useState(null);
@@ -80,12 +77,10 @@ export const SupportChatProvider = ({ children }) => {
   const [offline, setOffline] = useState(
     typeof navigator !== "undefined" && !navigator.onLine,
   );
-  const [sessionStorageError, setSessionStorageError] = useState(
-    storedConversation.failed,
-  );
+  const [sessionStorageError, setSessionStorageError] = useState(false);
   const [role, setRole] = useState(() => readRoleFromToken(getAuthToken()));
   const editingRef = useRef(null);
-  const conversationIdRef = useRef(conversationId);
+  const conversationIdRef = useRef(null);
   const controllerRef = useRef(null);
   const streamingRef = useRef(false);
   const streamingConversationIdRef = useRef(null);
@@ -166,7 +161,9 @@ export const SupportChatProvider = ({ children }) => {
   }, [saveConversationId, updateEditing]);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    // A disabled provider (launch flag) never reads storage or calls the API.
+    if (!isAuthenticated || !enabled) {
+      initialConversationLoadRef.current = false;
       conversationLoadRequestRef.current += 1;
       if (controllerRef.current) {
         controllerRef.current.abort();
@@ -188,11 +185,13 @@ export const SupportChatProvider = ({ children }) => {
     }
     if (initialConversationLoadRef.current) return;
     initialConversationLoadRef.current = true;
-    if (conversationIdRef.current) openConversation(conversationIdRef.current);
-    // Load only the stored conversation on mount; live conversation events update
+    const stored = readStoredConversation();
+    if (stored.failed) setSessionStorageError(true);
+    if (stored.conversationId) openConversation(stored.conversationId);
+    // Load only the stored conversation once; live conversation events update
     // the id without replacing the in-memory streamed message parts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated]);
+  }, [isAuthenticated, enabled]);
 
   const newChat = useCallback(() => {
     conversationLoadRequestRef.current += 1;
@@ -507,6 +506,7 @@ export const SupportChatProvider = ({ children }) => {
 
 SupportChatProvider.propTypes = {
   children: PropTypes.node.isRequired,
+  enabled: PropTypes.bool,
 };
 
 export const useSupportChat = () => {

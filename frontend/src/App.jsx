@@ -44,10 +44,10 @@ import DirectorTeamPage from "./Pages/director/DirectorTeamPage.jsx";
 import EventsBrowsePage from "./Pages/event/EventsBrowsePage.jsx";
 import EventDetailPage from "./Pages/event/EventDetailPage.jsx";
 import EventsSectionPage from "./Pages/event/EventsSectionPage.jsx";
-import { SupportChatProvider } from "./support/chat/SupportChatContext.jsx";
+import SupportChatGate from "./support/SupportChatGate.jsx";
 import { SupportPanelProvider } from "./support/SupportPanelContext.jsx";
 import SupportChatRoot from "./support/SupportChatRoot.jsx";
-import SupportWorkspace from "./support/SupportWorkspace.jsx";
+import SupportRoute from "./support/SupportRoute.jsx";
 import BackgroundRoutes from "./support/BackgroundRoutes.jsx";
 function App() {
   // Updated route definitions
@@ -189,7 +189,7 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
 
              <ScrollToHash />
              <ImpersonationBanner />
-             <SupportChatProvider>
+             <SupportChatGate>
              <SupportPanelProvider>
             <BackgroundRoutes>
               {/* Public Routes for Login & Register */}
@@ -205,7 +205,7 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
               />
               <Route
                 path="/support"
-                element={<ProtectedRoute element={<SupportWorkspace />} />}
+                element={<ProtectedRoute element={<SupportRoute />} />}
               />
               <Route
                 path="/addPost"
@@ -378,7 +378,7 @@ const DIRECTOR_ROLES = ["super_director", "director", "readonly_director"];
             </BackgroundRoutes>
             <SupportChatRoot />
             </SupportPanelProvider>
-            </SupportChatProvider>
+            </SupportChatGate>
             
     </Router>
   </AuthProvider>

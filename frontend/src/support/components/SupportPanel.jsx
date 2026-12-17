@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useSupportChat } from "../chat/SupportChatContext";
 import ConversationHistory from "./ConversationHistory";
 import MessageList from "./MessageList";
+import SupportComingSoon from "./SupportComingSoon";
 import SupportComposer from "./SupportComposer";
 
 const TABS = ["Chat", "History", "My tickets"];
@@ -17,20 +18,10 @@ function MyTicketsPlaceholder() {
   );
 }
 
-export default function SupportPanel({ open, onClose }) {
-  const [activeTab, setActiveTab] = useState("Chat");
+function PanelFrame({ open, onClose, headerExtras = null, children }) {
   const [desktop, setDesktop] = useState(false);
   const panelRef = useRef(null);
   const breakpointRef = useRef(null);
-  const location = useLocation();
-  const navigate = useNavigate();
-  const {
-    offline,
-    sessionStorageError,
-    newChat,
-    streaming,
-    stopStreaming,
-  } = useSupportChat();
 
   useLayoutEffect(() => {
     // The probe uses the navbar's Tailwind lg breakpoint as the source of truth.
@@ -96,12 +87,6 @@ export default function SupportPanel({ open, onClose }) {
     };
   }, [desktop, onClose, open]);
 
-  const openWorkspace = () => {
-    navigate("/support", {
-      state: { backgroundLocation: location, returnTo: location.pathname },
-    });
-  };
-
   return (
     <>
       <span ref={breakpointRef} aria-hidden="true" className="fixed hidden h-0 w-0 lg:block" />
@@ -117,23 +102,7 @@ export default function SupportPanel({ open, onClose }) {
         >
           <header className="flex min-h-14 items-center gap-2 border-b border-white/[0.08] px-3 pt-[env(safe-area-inset-top)] lg:pt-0">
             <h1 className="flex-1 text-base font-semibold">Support</h1>
-            {streaming && activeTab !== "Chat" && (
-              <button
-                className="flex h-11 items-center gap-2 rounded-lg px-3 text-xs text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
-                onClick={stopStreaming}
-              >
-                <Square size={15} aria-hidden="true" />
-                Stop response
-              </button>
-            )}
-            <button
-              className="flex h-11 items-center gap-2 rounded-lg px-3 text-xs text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
-              onClick={openWorkspace}
-              aria-label="Expand support workspace"
-            >
-              <Maximize2 size={16} aria-hidden="true" />
-              <span className="hidden sm:inline">Expand</span>
-            </button>
+            {headerExtras}
             <button
               className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
               onClick={onClose}
@@ -142,6 +111,62 @@ export default function SupportPanel({ open, onClose }) {
               <X size={18} aria-hidden="true" />
             </button>
           </header>
+          {children}
+        </section>
+      )}
+    </>
+  );
+}
+
+PanelFrame.propTypes = {
+  open: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
+  headerExtras: PropTypes.node,
+  children: PropTypes.node,
+};
+
+function LivePanel({ open, onClose }) {
+  const [activeTab, setActiveTab] = useState("Chat");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const {
+    offline,
+    sessionStorageError,
+    newChat,
+    streaming,
+    stopStreaming,
+  } = useSupportChat();
+
+  const openWorkspace = () => {
+    navigate("/support", {
+      state: { backgroundLocation: location, returnTo: location.pathname },
+    });
+  };
+
+  const headerExtras = (
+    <>
+      {streaming && activeTab !== "Chat" && (
+        <button
+          className="flex h-11 items-center gap-2 rounded-lg px-3 text-xs text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+          onClick={stopStreaming}
+        >
+          <Square size={15} aria-hidden="true" />
+          Stop response
+        </button>
+      )}
+      <button
+        className="flex h-11 items-center gap-2 rounded-lg px-3 text-xs text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+        onClick={openWorkspace}
+        aria-label="Expand support workspace"
+      >
+        <Maximize2 size={16} aria-hidden="true" />
+        <span className="hidden sm:inline">Expand</span>
+      </button>
+    </>
+  );
+
+  return (
+    <PanelFrame open={open} onClose={onClose} headerExtras={headerExtras}>
           <nav className="grid grid-cols-3 border-b border-white/[0.08] px-2" aria-label="Support views">
             {TABS.map((tab) => (
               <button
@@ -188,13 +213,26 @@ export default function SupportPanel({ open, onClose }) {
           ) : (
             <MyTicketsPlaceholder />
           )}
-        </section>
-      )}
-    </>
+    </PanelFrame>
+  );
+}
+
+LivePanel.propTypes = {
+  open: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
+};
+
+export default function SupportPanel({ open, onClose, comingSoon = false }) {
+  if (!comingSoon) return <LivePanel open={open} onClose={onClose} />;
+  return (
+    <PanelFrame open={open} onClose={onClose}>
+      <SupportComingSoon onClose={onClose} />
+    </PanelFrame>
   );
 }
 
 SupportPanel.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
+  comingSoon: PropTypes.bool,
 };
