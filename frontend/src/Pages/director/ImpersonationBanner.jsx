@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import useImpersonation from "../../hooks/director/Useimpersonation";
 import {
   TbUserShield, TbLogout, TbClock, TbAlertTriangle, TbLoader2,
@@ -39,6 +39,22 @@ const formatTime = (seconds) => {
 function ImpersonationBanner() {
   const { isActive, meta, timeLeft, exit } = useImpersonation();
   const [exiting, setExiting] = useState(false);
+  const bannerRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (!isActive) return undefined;
+    const banner = bannerRef.current;
+    const updateHeight = () => {
+      document.documentElement.style.setProperty("--impersonation-banner-h", `${banner.getBoundingClientRect().height}px`);
+    };
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--impersonation-banner-h");
+    };
+  }, [isActive]);
 
   if (!isActive) return null;
 
@@ -51,6 +67,7 @@ function ImpersonationBanner() {
 
   return (
     <div
+      ref={bannerRef}
       className={`fixed top-0 left-0 right-0 z-[9999] flex items-center justify-between
                   px-4 py-2 text-xs font-medium transition-colors ${
         isExpiringSoon

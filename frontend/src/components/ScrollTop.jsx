@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import useEffectiveLocation from "../utils/useEffectiveLocation";
 
 const ScrollTop = () => {
-  const { pathname } = useLocation();
+  const { pathname } = useEffectiveLocation();
 
   useEffect(() => {
     window.scrollTo({

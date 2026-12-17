@@ -78,6 +78,7 @@ export const migrateSessionStorage = () => {
   }
 
   for (const [key, value] of legacySessionItems) {
+    if (key === "support_conversation_id") continue;
     if (key === "token" || key === IMPERSONATION_ORIGINAL_TOKEN_COOKIE) {
       const token = value === null ? null : decode(value) ?? value;
       const cookieName =

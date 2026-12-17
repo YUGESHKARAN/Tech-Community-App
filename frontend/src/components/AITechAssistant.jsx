@@ -1652,6 +1652,7 @@ export default function AITechAssistant({
       ),
   };
 
+  // console.log("token", token);
   return (
     <>
           {/* Scoped shimmer keyframe for the loading skeleton below — self-contained
