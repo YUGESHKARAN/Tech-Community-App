@@ -33,7 +33,7 @@ export default function SupportChatRoot() {
         <button
           type="button"
           hidden={open}
-          className={`support-surface fixed bottom-4 right-4 z-[70] ${open ? "hidden" : "flex"} min-h-12 items-center gap-2 rounded-xl border border-violet-400/25 bg-[#0c0a17] px-4 text-sm font-medium text-slate-100 transition-colors hover:border-violet-400/50 hover:bg-violet-500/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40`}
+          className={`support-surface support-mono fixed bottom-4 right-4 z-[70] ${open ? "hidden" : "flex"} min-h-12 items-center gap-2 rounded-md border border-[var(--sc-border)] bg-[var(--sc-bg)] px-4 text-sm font-medium text-[var(--sc-text)] hover:border-[var(--sc-accent)]`}
           aria-label={comingSoon ? "Open Support, coming soon" : "Open Support"}
           aria-expanded={open}
           aria-controls="support-panel"
@@ -42,7 +42,7 @@ export default function SupportChatRoot() {
           <MessageCircle size={17} aria-hidden="true" />
           Support
           {comingSoon && (
-            <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-xs font-medium text-violet-200" aria-hidden="true">
+            <span className="rounded-md bg-[var(--sc-raised)] px-2 py-0.5 text-xs font-medium text-[var(--sc-text)]" aria-hidden="true">
               Soon
             </span>
           )}

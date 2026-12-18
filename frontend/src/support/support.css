@@ -3,7 +3,45 @@
 @import "@fontsource/inter/latin-600.css";
 
 .support-surface {
+  --sc-bg: #0B0A12;
+  --sc-surface: #12101C;
+  --sc-raised: #181526;
+  --sc-border: #2A2640;
+  --sc-text: #E6E4F0;
+  --sc-text-2: #A8A4BC;
+  --sc-text-muted: #8B87A3;
+  --sc-accent: #A78BFA;
+  --sc-accent-solid: #7C3AED;
+  --sc-accent-solid-hover: #6D28D9;
+  --sc-link: #34D399;
+  --sc-user-bg: #1A1630;
+  --sc-user-border: #3B3360;
+  --sc-cyan: #22D3EE;
+  --sc-ok: #4ADE80;
+  --sc-warn: #FBBF24;
+  --sc-danger: #F87171;
+  --sc-stop: #EF4444;
   font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+.support-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.support-surface :is(button, input, textarea:not(.support-input), select, a):focus-visible,
+button.support-surface:focus-visible {
+  outline: 2px solid var(--sc-accent) !important;
+  outline-offset: 2px !important;
+}
+
+.support-surface .support-composer-field,
+.support-surface textarea.support-input {
+  outline: none;
+  box-shadow: none;
+}
+
+.support-surface textarea.support-composer-input {
+  border: 0;
 }
 
 @keyframes support-shimmer {
@@ -16,8 +54,36 @@
 }
 
 .support-shimmer {
-  background: linear-gradient(100deg, transparent 30%, rgb(196 181 253 / 0.22) 50%, transparent 70%);
+  background: linear-gradient(100deg, transparent 30%, var(--sc-accent) 50%, transparent 70%);
+  opacity: 0.22;
   animation: support-shimmer 3.2s ease-in-out infinite;
+}
+
+@keyframes support-caret {
+  50% { opacity: 0; }
+}
+
+.support-caret {
+  animation: support-caret 1s steps(1) infinite;
+  animation-delay: -0.35s;
+}
+
+@keyframes support-spinner {
+  0% { content: "⠋"; }
+  10% { content: "⠙"; }
+  20% { content: "⠹"; }
+  30% { content: "⠸"; }
+  40% { content: "⠼"; }
+  50% { content: "⠴"; }
+  60% { content: "⠦"; }
+  70% { content: "⠧"; }
+  80% { content: "⠇"; }
+  90%, 100% { content: "⠏"; }
+}
+
+.support-spinner::before {
+  content: "⠋";
+  animation: support-spinner 900ms steps(1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -27,5 +93,8 @@
     animation: none !important;
     scroll-behavior: auto !important;
     transition: none !important;
+  }
+  .support-spinner::before {
+    content: "●";
   }
 }

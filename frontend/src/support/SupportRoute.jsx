@@ -2,14 +2,21 @@ import { Navigate, useNavigate } from "react-router-dom";
 import SupportComingSoon from "./components/SupportComingSoon";
 import SupportWorkspace from "./SupportWorkspace";
 import { useSupportMode } from "./supportMode";
+import { useEffect } from "react";
+import { loadSupportFonts } from "./loadSupportFonts";
 
 function SupportComingSoonPage() {
   const navigate = useNavigate();
 
+  useEffect(() => {
+    void loadSupportFonts();
+  }, []);
+
   return (
-    <main className="support-surface flex h-[100dvh] flex-col bg-[#0c0a17] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-slate-100 [color-scheme:dark]">
-      <header className="flex min-h-14 shrink-0 items-center border-b border-white/[0.08] px-4 pt-[env(safe-area-inset-top)]">
-        <h1 className="text-base font-semibold">Support</h1>
+    <main className="support-surface flex h-[100dvh] flex-col bg-[var(--sc-bg)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-[var(--sc-text)] [color-scheme:dark]">
+      <header className="support-mono flex min-h-14 shrink-0 items-center gap-2 border-b border-[var(--sc-border)] px-4 pt-[env(safe-area-inset-top)]">
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--sc-ok)]" />
+        <h1 className="text-sm font-medium">support ~ bytesbase</h1>
       </header>
       <SupportComingSoon onClose={() => navigate("/home")} closeLabel="Close" />
     </main>

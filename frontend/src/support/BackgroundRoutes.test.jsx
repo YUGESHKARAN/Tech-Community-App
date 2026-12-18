@@ -241,7 +241,7 @@ describe("support workspace overlay", () => {
   it("renders the page-less workspace on a direct visit and Collapse goes to returnTo", () => {
     renderApp([{ pathname: "/support", state: { returnTo: "/other" } }]);
     expect(screen.queryByRole("dialog", { name: "Support workspace" })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Support" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "support ~ bytesbase" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Collapse to Support panel" }));
     expect(screen.getByText("Other page")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Support chat" })).toBeInTheDocument();

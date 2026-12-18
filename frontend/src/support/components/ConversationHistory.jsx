@@ -26,7 +26,7 @@ const LoadingRows = () => (
     {[0, 1, 2].map((item) => (
       <div
         key={item}
-        className="h-14 animate-pulse rounded-xl border border-white/[0.08] bg-white/[0.04]"
+        className="h-14 animate-pulse rounded-xl border border-[var(--sc-border)] bg-[var(--sc-raised)]"
       />
     ))}
   </div>
@@ -67,9 +67,9 @@ export default function ConversationHistory({ onSelect }) {
   return (
     <section className="flex min-h-0 flex-1 flex-col" aria-label="Conversation history">
       <div className="flex items-center justify-between gap-2 p-3">
-        <h2 className="text-sm font-semibold text-slate-100">History</h2>
+        <h2 className="text-sm font-semibold text-[var(--sc-text)]">History</h2>
         <button
-          className="min-h-11 rounded-lg bg-violet-500 px-3 text-xs font-medium text-white transition-colors hover:bg-violet-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+          className="min-h-11 rounded-lg bg-[var(--sc-accent-solid)] px-3 text-xs font-medium text-white transition-colors hover:bg-[var(--sc-accent-solid-hover)] "
           onClick={() => {
             newChat();
             onSelect?.();
@@ -82,10 +82,10 @@ export default function ConversationHistory({ onSelect }) {
         {loading && items.length === 0 ? (
           <LoadingRows />
         ) : errorMessage && items.length === 0 ? (
-          <div className="space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-4">
-            <p className="text-sm text-slate-300">{errorMessage}</p>
+          <div className="space-y-3 rounded-xl border border-[var(--sc-border)] bg-[var(--sc-surface)] p-4">
+            <p className="text-sm text-[var(--sc-text-2)]">{errorMessage}</p>
             <button
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-violet-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-[var(--sc-text-2)] hover:text-[var(--sc-text)] hover:bg-[var(--sc-raised)] "
               onClick={loadFirstPage}
             >
               <RefreshCw size={16} aria-hidden="true" />
@@ -93,10 +93,10 @@ export default function ConversationHistory({ onSelect }) {
             </button>
           </div>
         ) : items.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4">
-            <p className="text-sm text-slate-300">No conversations yet</p>
+          <div className="rounded-xl border border-[var(--sc-border)] bg-[var(--sc-surface)] p-4">
+            <p className="text-sm text-[var(--sc-text-2)]">No conversations yet</p>
             <button
-              className="mt-2 min-h-11 rounded-lg px-3 text-sm text-violet-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+              className="mt-2 min-h-11 rounded-lg px-3 text-sm text-[var(--sc-text-2)] hover:text-[var(--sc-text)] hover:bg-[var(--sc-raised)] "
               onClick={() => {
                 newChat();
                 onSelect?.();
@@ -111,18 +111,18 @@ export default function ConversationHistory({ onSelect }) {
               <li key={item.conversationId} className="group">
                 <div className={`flex items-center rounded-xl border ${
                   conversationId === item.conversationId
-                    ? "border-violet-400/30 bg-violet-500/[0.08]"
-                    : "border-transparent hover:border-white/[0.08] hover:bg-white/[0.04]"
+                    ? "border-[var(--sc-accent)] bg-[var(--sc-raised)]"
+                    : "border-transparent hover:border-[var(--sc-border)] hover:bg-[var(--sc-raised)]"
                 }`}>
                 <button
-                  className="min-h-14 min-w-0 flex-1 rounded-xl px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50"
+                  className="min-h-14 min-w-0 flex-1 rounded-xl px-3 py-2 text-left  disabled:cursor-not-allowed"
                   disabled={Boolean(deleting[item.conversationId])}
                   onClick={() => selectConversation(item.conversationId)}
                 >
-                  <span className="block truncate text-sm text-slate-200">
+                  <span className="block truncate text-sm text-[var(--sc-text)]">
                     {item.title || "Untitled chat"}
                   </span>
-                  <span className="mt-1 block text-xs tabular-nums text-slate-500">
+                  <span className="mt-1 block text-xs tabular-nums text-[var(--sc-text-muted)]">
                     {formatRelativeDate(item.updatedAt)}
                   </span>
                 </button>
@@ -134,7 +134,7 @@ export default function ConversationHistory({ onSelect }) {
                       openerRef.current = event.currentTarget;
                       setConfirmId(item.conversationId);
                     }}
-                    className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--sc-text-2)] hover:bg-[var(--sc-raised)] hover:text-[var(--sc-text)]  disabled:cursor-not-allowed md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
                   >
                     {deleting[item.conversationId]
                       ? <LoaderCircle size={18} className="animate-spin" aria-label="Deleting" />
@@ -143,9 +143,9 @@ export default function ConversationHistory({ onSelect }) {
                 </span>
                 </div>
                 {deleteErrors[item.conversationId] && (
-                  <div className="px-3 text-xs text-rose-300" role="alert">
+                  <div className="px-3 text-xs text-[var(--sc-danger)]" role="alert">
                     <span>{deleteErrors[item.conversationId]}</span>
-                    <button className="ml-2 min-h-11 rounded-lg text-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+                    <button className="ml-2 min-h-11 rounded-lg text-[var(--sc-text-2)] hover:text-[var(--sc-text)] "
                       disabled={Boolean(deleting[item.conversationId]) || (streaming && streamingConversationId === item.conversationId)}
                       onClick={() => confirmDelete(item.conversationId)}
                     >Retry</button>
@@ -156,10 +156,10 @@ export default function ConversationHistory({ onSelect }) {
           </ul>
         )}
         {errorMessage && !loading && items.length > 0 && (
-          <div className="mt-2 text-sm text-slate-300" role="alert">
+          <div className="mt-2 text-sm text-[var(--sc-text-2)]" role="alert">
           <p>{errorMessage}</p>
           <button
-            className="mt-2 min-h-11 rounded-lg px-3 text-sm text-violet-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+            className="mt-2 min-h-11 rounded-lg px-3 text-sm text-[var(--sc-text-2)] hover:text-[var(--sc-text)] hover:bg-[var(--sc-raised)] "
             onClick={nextCursor ? loadMore : loadFirstPage}
           >
             Retry
@@ -168,7 +168,7 @@ export default function ConversationHistory({ onSelect }) {
         )}
         {nextCursor && !loading && !errorMessage && (
           <button
-            className="mt-2 min-h-11 w-full rounded-lg border border-white/[0.08] text-sm text-slate-300 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50"
+            className="mt-2 min-h-11 w-full rounded-lg border border-[var(--sc-border)] text-sm text-[var(--sc-text-2)] transition-colors hover:bg-[var(--sc-raised)]  disabled:cursor-not-allowed"
             disabled={loadingMore}
             onClick={loadMore}
           >

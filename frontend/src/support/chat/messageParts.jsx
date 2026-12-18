@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import PropTypes from "prop-types";
 import AssistantText from "./AssistantText";
 
@@ -19,31 +19,27 @@ TextPart.propTypes = {
 
 export const SourcesPart = ({ part }) => {
   const [expanded, setExpanded] = useState(false);
+  const listId = useId();
   const items = Array.isArray(part.items) ? part.items : [];
+  if (!items.length) return null;
   return (
-    <div className="mt-3 border-t border-white/[0.08] pt-2">
+    <div className="support-mono mt-3">
       <button
-        className="min-h-11 rounded-lg text-left text-xs font-medium text-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+        className="min-h-11 text-left text-xs text-[var(--sc-text-muted)] hover:text-[var(--sc-text)]"
         onClick={() => setExpanded((value) => !value)}
         aria-expanded={expanded}
+        aria-controls={listId}
       >
-        Sources ({items.length})
+        <span aria-hidden="true">{expanded ? "▾" : "▸"} </span>sources ({items.length})
       </button>
-      {expanded && (
-        <ul className="space-y-2 pb-2 text-xs text-slate-300">
+        <ul id={listId} hidden={!expanded} className="space-y-2 text-xs">
           {items.map((item, index) => (
             <li key={`${item.doc_id}-${item.version}-${index}`}>
-              <span className="font-medium text-slate-200">{item.title}</span>
-              <span className="ml-2 text-slate-400">
-                {item.scope === "global" ? "Platform" : "Your university"}
-              </span>
-              {item.page != null && (
-                <span className="ml-2 text-slate-500">Page {item.page}</span>
-              )}
+              <span className="mr-2 text-[var(--sc-text-muted)]">[{index + 1}]</span>
+              <span className="text-[var(--sc-link)]">{item.title}</span>
             </li>
           ))}
         </ul>
-      )}
     </div>
   );
 };
@@ -54,20 +50,24 @@ SourcesPart.propTypes = {
 };
 
 const ToolStatusPart = ({ part }) => (
-  <p className="mt-2 text-xs text-slate-400" role="status">
-    {toolStatusText(part.name)}
+  <p className={`support-mono mt-2 text-xs ${part.status === "finished" ? "text-[var(--sc-ok)]" : "text-[var(--sc-warn)]"}`} role="status">
+    {part.status === "finished"
+      ? <span aria-hidden="true">✓ </span>
+      : <><span className="support-spinner" aria-hidden="true" />{" "}</>}
+    <span>{toolStatusText(part.name)}</span>{part.status === "finished" ? "" : "…"}
   </p>
 );
 ToolStatusPart.propTypes = {
-  part: PropTypes.shape({ name: PropTypes.string }).isRequired,
+  part: PropTypes.shape({ name: PropTypes.string, status: PropTypes.string }).isRequired,
 };
 
 const ErrorPart = ({ part, onRetry, retryDisabled }) => (
-  <div className="mt-2 text-sm text-rose-300" role="alert">
-    <p>{part.message}</p>
+  <div className="support-mono mt-2 text-sm text-[var(--sc-danger)]" role="alert">
+    {part.code === "rate_limited" && <p className="text-[var(--sc-warn)]"><span aria-hidden="true">● </span>busy right now. Try again in a moment.</p>}
+    <p><span aria-hidden="true">✕ </span>{part.message}</p>
     {part.retry && onRetry && (
       <button
-        className="mt-2 min-h-11 rounded-lg px-3 text-violet-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 disabled:opacity-50"
+        className="mt-2 min-h-11 rounded-lg px-3 text-[var(--sc-accent)] hover:text-[var(--sc-text)] disabled:cursor-not-allowed"
         disabled={retryDisabled}
         onClick={() => onRetry(part.retry)}
       >
@@ -77,7 +77,7 @@ const ErrorPart = ({ part, onRetry, retryDisabled }) => (
   </div>
 );
 ErrorPart.propTypes = {
-  part: PropTypes.shape({ message: PropTypes.string, retry: PropTypes.object }).isRequired,
+  part: PropTypes.shape({ code: PropTypes.string, message: PropTypes.string, retry: PropTypes.object }).isRequired,
   onRetry: PropTypes.func,
   retryDisabled: PropTypes.bool,
 };
@@ -112,23 +112,60 @@ export const applyMessageEvent = (parts, eventType, data) => {
   return updated;
 };
 
-export const AssistantParts = ({ parts, onRetry, retryDisabled }) => (
-  <div>
-    {parts.map((part) => {
-      const entry = Object.values(MESSAGE_PART_REGISTRY).find(
-        (candidate) => candidate.partType === part.type,
-      );
-      AssistantParts.propTypes = {
-        parts: PropTypes.arrayOf(PropTypes.object).isRequired,
-        onRetry: PropTypes.func,
-        retryDisabled: PropTypes.bool,
-      };
-      if (!entry || entry.future) return null;
-      const Component = entry.Component;
-      return <Component key={part.key} part={part} onRetry={onRetry} retryDisabled={retryDisabled} />;
-    })}
-  </div>
-);
+export const AssistantParts = ({ parts, onRetry, retryDisabled, streaming = false }) => {
+  const groups = [];
+  parts.forEach((part) => {
+    const previous = groups[groups.length - 1];
+    if (part.type === "text" && previous?.type === "text") {
+      previous.parts.push(part);
+    } else {
+      groups.push(part.type === "text" ? { type: "text", parts: [part] } : { type: "part", part });
+    }
+  });
+  let lastTextIndex = -1;
+  groups.forEach((group, index) => {
+    if (group.type === "text" && group.parts.some((part) => part.text?.trim())) lastTextIndex = index;
+  });
+
+  const thinking = streaming && parts.length === 0;
+  const caret = <span aria-hidden="true" className="support-caret text-[var(--sc-accent)]">▍</span>;
+  return (
+    <div>
+      {thinking && (
+        <p className="support-mono mt-2 text-xs text-[var(--sc-warn)]" role="status">
+          <span className="support-spinner" aria-hidden="true" />{" "}Thinking…
+        </p>
+      )}
+      {groups.map((group, index) => {
+        if (group.type === "text") {
+          if (!group.parts.some((part) => part.text?.trim())) return null;
+          return (
+            <div key={`text-${group.parts[0].key}`} data-testid="assistant-bubble" className="max-w-[94%] rounded-[10px] rounded-bl-[2px] border border-[var(--sc-border)] bg-[var(--sc-surface)] px-4 py-3">
+              <p className="support-mono mb-2 text-xs text-[var(--sc-text-muted)]">bytesbase</p>
+              {group.parts.map((part) => <TextPart key={part.key} part={part} />)}
+              {streaming && index === lastTextIndex && caret}
+            </div>
+          );
+        }
+        const { part } = group;
+        const entry = Object.values(MESSAGE_PART_REGISTRY).find(
+          (candidate) => candidate.partType === part.type,
+        );
+        if (!entry || entry.future) return null;
+        const Component = entry.Component;
+        return <Component key={part.key} part={part} onRetry={onRetry} retryDisabled={retryDisabled} />;
+      })}
+      {streaming && !thinking && lastTextIndex < 0 && <div>{caret}</div>}
+    </div>
+  );
+};
+
+AssistantParts.propTypes = {
+  parts: PropTypes.arrayOf(PropTypes.object).isRequired,
+  onRetry: PropTypes.func,
+  retryDisabled: PropTypes.bool,
+  streaming: PropTypes.bool,
+};
 
 export const removeToolStatus = (parts) =>
   parts.filter((part) => part.type !== "tool_status");

@@ -7,13 +7,14 @@ import ConversationHistory from "./ConversationHistory";
 import MessageList from "./MessageList";
 import SupportComingSoon from "./SupportComingSoon";
 import SupportComposer from "./SupportComposer";
+import { loadSupportFonts } from "../loadSupportFonts";
 
 const TABS = ["Chat", "History", "My tickets"];
 
 function MyTicketsPlaceholder() {
   return (
     <div className="flex flex-1 items-center justify-center p-6 text-center">
-      <p className="text-sm text-slate-400">Your tickets will appear here in a later phase.</p>
+      <p className="text-sm text-[var(--sc-text-2)]">Your tickets will appear here in a later phase.</p>
     </div>
   );
 }
@@ -22,6 +23,10 @@ function PanelFrame({ open, onClose, headerExtras = null, children }) {
   const [desktop, setDesktop] = useState(false);
   const panelRef = useRef(null);
   const breakpointRef = useRef(null);
+
+  useEffect(() => {
+    if (open) void loadSupportFonts();
+  }, [open]);
 
   useLayoutEffect(() => {
     // The probe uses the navbar's Tailwind lg breakpoint as the source of truth.
@@ -98,13 +103,14 @@ function PanelFrame({ open, onClose, headerExtras = null, children }) {
           role={desktop ? "complementary" : "dialog"}
           aria-modal={desktop ? undefined : "true"}
           aria-label="Support chat"
-          className="support-surface fixed inset-0 top-[var(--impersonation-banner-h,0px)] z-[80] flex h-[calc(100dvh-var(--impersonation-banner-h,0px))] w-full max-w-full flex-col overflow-hidden bg-[#0c0a17] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-slate-100 outline-none lg:inset-auto lg:right-0 lg:top-[var(--impersonation-banner-h,0px)] lg:w-[420px] lg:border-l lg:border-white/[0.08] lg:pl-0 lg:pr-0 lg:shadow-xl"
+          className="support-surface fixed inset-0 top-[var(--impersonation-banner-h,0px)] z-[80] flex h-[calc(100dvh-var(--impersonation-banner-h,0px))] w-full max-w-full flex-col overflow-hidden bg-[var(--sc-bg)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-[var(--sc-text)] outline-none lg:inset-auto lg:right-0 lg:top-[var(--impersonation-banner-h,0px)] lg:w-[420px] lg:border-l lg:border-[var(--sc-border)] lg:pl-0 lg:pr-0 lg:shadow-xl"
         >
-          <header className="flex min-h-14 items-center gap-2 border-b border-white/[0.08] px-3 pt-[env(safe-area-inset-top)] lg:pt-0">
-            <h1 className="flex-1 text-base font-semibold">Support</h1>
+          <header className="support-mono flex min-h-14 items-center gap-2 border-b border-[var(--sc-border)] px-3 pt-[env(safe-area-inset-top)] lg:pt-0">
+            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[var(--sc-ok)]" />
+            <h1 className="min-w-0 flex-1 truncate whitespace-nowrap text-sm font-medium">support ~ bytesbase</h1>
             {headerExtras}
             <button
-              className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--sc-text-2)] hover:bg-[var(--sc-raised)]"
               onClick={onClose}
               aria-label="Close support"
             >
@@ -147,7 +153,7 @@ function LivePanel({ open, onClose }) {
     <>
       {streaming && activeTab !== "Chat" && (
         <button
-          className="flex h-11 items-center gap-2 rounded-lg px-3 text-xs text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+          className="flex h-11 min-w-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-xs text-[var(--sc-text-2)] hover:bg-[var(--sc-raised)]"
           onClick={stopStreaming}
         >
           <Square size={15} aria-hidden="true" />
@@ -155,7 +161,7 @@ function LivePanel({ open, onClose }) {
         </button>
       )}
       <button
-        className="flex h-11 items-center gap-2 rounded-lg px-3 text-xs text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+        className="flex h-11 min-w-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-xs text-[var(--sc-text-2)] hover:bg-[var(--sc-raised)]"
         onClick={openWorkspace}
         aria-label="Expand support workspace"
       >
@@ -167,14 +173,14 @@ function LivePanel({ open, onClose }) {
 
   return (
     <PanelFrame open={open} onClose={onClose} headerExtras={headerExtras}>
-          <nav className="grid grid-cols-3 border-b border-white/[0.08] px-2" aria-label="Support views">
+          <nav className="support-mono grid grid-cols-3 border-b border-[var(--sc-border)] px-2" aria-label="Support views">
             {TABS.map((tab) => (
               <button
                 key={tab}
-                className={`min-h-11 border-b-2 px-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400/40 ${
+                className={`min-h-11 border-b-2 px-1 text-xs lowercase ${
                   activeTab === tab
-                    ? "border-violet-400 text-violet-200"
-                    : "border-transparent text-slate-400 hover:text-slate-200"
+                    ? "border-[var(--sc-accent)] text-[var(--sc-text)]"
+                    : "border-transparent text-[var(--sc-text-muted)] hover:text-[var(--sc-text)]"
                 }`}
                 aria-current={activeTab === tab ? "page" : undefined}
                 onClick={() => setActiveTab(tab)}
@@ -184,12 +190,12 @@ function LivePanel({ open, onClose }) {
             ))}
           </nav>
           {offline && (
-            <p className="border-b border-white/[0.08] px-4 py-2 text-xs text-amber-300" role="status">
+            <p className="border-b border-[var(--sc-border)] px-4 py-2 text-xs text-[var(--sc-warn)]" role="status">
               You are offline. Reconnect to send a message.
             </p>
           )}
           {sessionStorageError && (
-            <p className="border-b border-white/[0.08] px-4 py-2 text-xs text-amber-300" role="status">
+            <p className="border-b border-[var(--sc-border)] px-4 py-2 text-xs text-[var(--sc-warn)]" role="status">
               This conversation will not be remembered after you leave this page.
             </p>
           )}
@@ -198,7 +204,7 @@ function LivePanel({ open, onClose }) {
               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="flex justify-end px-3 pt-2">
                   <button
-                    className="min-h-11 rounded-lg px-3 text-xs text-slate-400 hover:bg-white/[0.05] hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40"
+                    className="min-h-11 rounded-lg px-3 text-xs text-[var(--sc-text-2)] hover:bg-[var(--sc-raised)] hover:text-[var(--sc-text)] "
                     onClick={newChat}
                   >
                     New chat
