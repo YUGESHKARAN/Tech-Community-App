@@ -125,7 +125,9 @@ describe("support chat state", () => {
   ])("shows exactly the starter questions for %s", (role, questions) => {
     getAuthToken.mockReturnValue(`header.${btoa(JSON.stringify({ role }))}.signature`);
     renderInProvider(<MessageList />);
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(questions);
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(questions.length);
+    buttons.forEach((button, index) => expect(button).toHaveAccessibleName(questions[index]));
     expect(screen.queryByText("Examples to be confirmed against published documents.")).not.toBeInTheDocument();
   });
 
@@ -202,7 +204,7 @@ describe("support chat state", () => {
     streamChat.mockImplementationOnce(stoppedStream);
     renderInProvider(<CallbackEffectHarness />);
     await waitFor(() => expect(getConversation).toHaveBeenCalledTimes(1));
-    await screen.findByText("How can I help?");
+    await screen.findByText("Ask about BytesBase");
     sendQuestion("Original question");
     await stopQuestion();
     fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
@@ -571,7 +573,7 @@ describe("support chat state", () => {
       });
 
     renderInProvider(<ChatHarness />);
-    if (existing) await screen.findByText("How can I help?");
+    if (existing) await screen.findByText("Ask about BytesBase");
     fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
       target: { value: "Same question" },
     });
@@ -687,17 +689,17 @@ describe("support chat state", () => {
       target: { value: "Question" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Sources (1)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "sources (1)" }));
     const liveAnswer = screen.getByText("Documented answer").closest("article");
     expect(within(liveAnswer).getByText("Guide")).toBeInTheDocument();
-    expect(within(liveAnswer).getByText("Platform")).toBeInTheDocument();
+    expect(within(liveAnswer).queryByText("Platform")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Reopen chat" }));
     await waitFor(() => expect(fetchConversation).toHaveBeenCalledWith("c-live", null));
-    fireEvent.click(await screen.findByRole("button", { name: "Sources (1)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "sources (1)" }));
     const reopenedAnswer = screen.getByText("Documented answer").closest("article");
     expect(within(reopenedAnswer).getByText("Guide")).toBeInTheDocument();
-    expect(within(reopenedAnswer).getByText("Platform")).toBeInTheDocument();
+    expect(within(reopenedAnswer).queryByText("Platform")).not.toBeInTheDocument();
   });
 
   it("reconnects by loading the current conversation instead of resending", async () => {
@@ -736,7 +738,7 @@ describe("support chat state", () => {
     getConversation.mockResolvedValue({ conversationId: "c-http", messages: [] });
     streamChat.mockRejectedValue(error);
     renderInProvider(<ChatHarness />);
-    await screen.findByText("How can I help?");
+    await screen.findByText("Ask about BytesBase");
     fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
       target: { value: "Question" },
     });
@@ -821,7 +823,7 @@ describe("support chat state", () => {
     getConversation.mockResolvedValue({ conversationId: "c-401", messages: [] });
     streamChat.mockRejectedValue({ status: 401, code: "internal" });
     renderInProvider(<ChatHarness />);
-    await screen.findByText("How can I help?");
+    await screen.findByText("Ask about BytesBase");
     fireEvent.change(screen.getByRole("textbox", { name: "Message Support" }), {
       target: { value: "Hello" },
     });

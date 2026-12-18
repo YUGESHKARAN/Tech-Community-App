@@ -1,25 +1,7 @@
 import PropTypes from "prop-types";
-import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { BadgeCheck, MessageCircle, Ticket, Users, Zap } from "lucide-react";
-
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-
-const usePrefersReducedMotion = () => {
-  const [reduced, setReduced] = useState(
-    () => typeof window.matchMedia === "function" && window.matchMedia(REDUCED_MOTION_QUERY).matches,
-  );
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return undefined;
-    const query = window.matchMedia(REDUCED_MOTION_QUERY);
-    const update = () => setReduced(query.matches);
-    query.addEventListener?.("change", update);
-    return () => query.removeEventListener?.("change", update);
-  }, []);
-
-  return reduced;
-};
+import { MessageCircle, Ticket, Users, Zap } from "lucide-react";
+import usePrefersReducedMotion from "../usePrefersReducedMotion";
 
 const FEATURES = [
   {
@@ -53,21 +35,21 @@ export default function SupportComingSoon({ onClose, closeLabel = "Got it" }) {
       className="support-surface flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
       data-testid="support-coming-soon"
     >
-      <div className="mx-auto flex w-full max-w-[520px] flex-1 flex-col px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-6">
+      <div className="mx-auto flex w-full max-w-[520px] flex-1 flex-col px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
         <div className="flex flex-col items-center text-center">
-          <div className="relative flex h-24 w-24 items-center justify-center">
+          <div className="relative flex h-16 w-16 items-center justify-center">
             {!reduceMotion && (
               <motion.span
                 aria-hidden="true"
                 data-testid="support-glow"
-                className="absolute inset-0 rounded-full bg-violet-500/25 blur-2xl"
+                className="absolute inset-0 rounded-full bg-[color:color-mix(in_srgb,var(--sc-accent)_25%,transparent)] blur-2xl"
                 initial={{ opacity: 0.5, scale: 0.9 }}
                 animate={{ opacity: [0.5, 0.9, 0.5], scale: [0.9, 1.1, 0.9] }}
                 transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
               />
             )}
-            <span className="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-violet-400/30 bg-violet-500/[0.12] text-violet-200">
-              <MessageCircle size={26} aria-hidden="true" />
+            <span className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-md border border-[var(--sc-border)] bg-[var(--sc-surface)] text-[var(--sc-accent)]">
+              <MessageCircle size={20} aria-hidden="true" />
               {!reduceMotion && (
                 <span
                   aria-hidden="true"
@@ -77,45 +59,45 @@ export default function SupportComingSoon({ onClose, closeLabel = "Got it" }) {
               )}
             </span>
           </div>
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/10 px-3 py-1 text-xs font-medium text-violet-200">
-            <BadgeCheck size={13} aria-hidden="true" />
+          <p className="support-mono mt-2 inline-flex items-center gap-1.5 rounded-md border border-[var(--sc-border)] bg-[var(--sc-surface)] px-3 py-1 text-xs font-medium text-[var(--sc-text)]">
+            <span className="h-2 w-2 rounded-full bg-[var(--sc-warn)]" aria-hidden="true" />
             Launching soon
           </p>
-          <h2 className="mt-4 text-xl font-semibold text-slate-100">BytesBase Support is coming soon</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-300">
+          <h2 className="mt-3 text-base font-medium text-[var(--sc-text)]">BytesBase Support is coming soon</h2>
+          <p className="mt-1 text-xs leading-5 text-[var(--sc-text-2)]">
             An assistant that answers your questions about BytesBase using our official documents, with sources you can check.
           </p>
         </div>
 
-        <ul className="mt-6 space-y-3">
+        <ul className="mt-4 grid gap-2">
           {FEATURES.map(({ icon: Icon, title, text }) => (
             <li
               key={title}
-              className="flex gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3"
+              className="flex gap-2 rounded-md border border-[var(--sc-border)] bg-[var(--sc-surface)] p-2.5"
             >
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-500/[0.12] text-violet-300">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center text-[var(--sc-accent)]">
                 <Icon size={16} aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <h3 className="text-sm font-medium text-slate-100">{title}</h3>
-                <p className="mt-0.5 text-sm leading-5 text-slate-300">{text}</p>
+                <h3 className="text-[13px] font-medium text-[var(--sc-text)]">{title}</h3>
+                <p className="mt-0.5 text-xs leading-4 text-[var(--sc-text-2)]">{text}</p>
               </div>
             </li>
           ))}
         </ul>
 
-        <ol className="mt-6 grid grid-cols-3 gap-2" aria-label="Rollout">
+        <ol className="mt-4 grid grid-cols-3 gap-2" aria-label="Rollout">
           {STEPS.map((step) => (
             <li
               key={step.name}
-              className={`min-w-0 rounded-lg border px-2 py-2 text-center ${
+              className={`support-mono min-w-0 rounded-md border bg-[var(--sc-surface)] px-1 py-1 text-center ${
                 step.active
-                  ? "border-violet-400/40 bg-violet-500/10"
-                  : "border-white/[0.08] bg-white/[0.02]"
+                  ? "border-[var(--sc-accent)] text-[var(--sc-text)]"
+                  : "border-[var(--sc-border)] text-[var(--sc-text-muted)]"
               }`}
             >
-              <p className="truncate text-sm font-medium text-slate-100">{step.name}</p>
-              <p className={`mt-0.5 text-xs ${step.active ? "text-violet-200" : "text-slate-400"}`}>
+              <p className="truncate text-xs font-medium">{step.name}</p>
+              <p className="mt-0.5 text-xs">
                 {step.status}
               </p>
             </li>
@@ -124,7 +106,7 @@ export default function SupportComingSoon({ onClose, closeLabel = "Got it" }) {
 
         <button
           type="button"
-          className="mt-6 flex min-h-11 w-full items-center justify-center rounded-xl bg-violet-600 px-4 text-sm font-medium text-white transition-colors hover:bg-violet-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50"
+          className="support-mono mt-4 flex min-h-11 w-full items-center justify-center rounded-md bg-[var(--sc-accent-solid)] px-4 text-sm font-medium text-white"
           onClick={onClose}
         >
           {closeLabel}

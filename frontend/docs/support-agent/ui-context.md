@@ -15,7 +15,21 @@ Quality bar: premium and production-grade, in the same register as the rest of t
 
 ## 2. Theme tokens
 
-Use plain Tailwind colour classes and arbitrary values as written here. No `dark:` variants: the app is dark-only.
+The Support console uses the custom properties on `.support-surface` below; the other surfaces retain the platform tokens in the following table. No `dark:` variants: the app is dark-only.
+
+| Support token | Value | Support token | Value |
+|---|---|---|---|
+| `--sc-bg` | `#0B0A12` | `--sc-surface` | `#12101C` |
+| `--sc-raised` | `#181526` | `--sc-border` | `#2A2640` |
+| `--sc-text` | `#E6E4F0` | `--sc-text-2` | `#A8A4BC` |
+| `--sc-text-muted` | `#8B87A3` | `--sc-accent` | `#A78BFA` |
+| `--sc-accent-solid` | `#7C3AED` | `--sc-accent-solid-hover` | `#6D28D9` |
+| `--sc-link` | `#34D399` | `--sc-user-bg` | `#1A1630` |
+| `--sc-user-border` | `#3B3360` | `--sc-cyan` | `#22D3EE` |
+| `--sc-ok` | `#4ADE80` | `--sc-warn` | `#FBBF24` |
+| `--sc-danger` | `#F87171` | `--sc-stop` | `#EF4444` |
+
+The approved muted text has calculated contrast 5.713:1 on `--sc-bg`, 5.456:1 on `--sc-surface`, and 5.189:1 on `--sc-raised`. Emerald is limited to sources and starter-card prompt glyphs.
 
 | Token | Value | Use |
 |---|---|---|
@@ -31,7 +45,7 @@ Use plain Tailwind colour classes and arbitrary values as written here. No `dark
 | Primary button (AI surface) | `bg-violet-500 text-white hover:bg-violet-400` | Check contrast is at least 4.5:1 |
 | Text | `text-slate-100` primary, `text-slate-400` secondary, `text-slate-500` muted | Follow the existing app's text classes if they differ |
 
-Rule: one accent per surface. Never mix violet and emerald inside the same component.
+Other surfaces use one accent per surface; the Support console uses its emerald link token only as described above.
 
 Ticket status chips (small, `text-xs`, `rounded-md`, border `border-white/[0.08]`, 10% tinted fill with a 300-level text colour):
 
@@ -49,14 +63,16 @@ Never rely on colour alone. Every chip carries its text label.
 
 - Font: Inter. Body `text-sm`, meta `text-xs`, section titles `text-base font-semibold`, screen titles `text-lg font-semibold`. Weights 400, 500, 600 only. Numerals in lists and counters use `tabular-nums`.
 - Icons: the app's existing outline SVG icon set, one stroke width everywhere. No emoji, no filled icons, no icon fonts.
-- Shape: cards `rounded-xl`, controls `rounded-lg`, chips `rounded-md`. Spacing in multiples of 4. No heavy shadows, no glow, no gradient fills.
+- Shape: cards `rounded-xl`, controls `rounded-lg`, chips `rounded-md`. Spacing in multiples of 4. No heavy shadows, no glow, no gradient fills outside the Support launch card's existing glow and shimmer.
 - Motion: `framer-motion`, 150 to 200 ms, ease-out, opacity and small translate only. Respect `prefers-reduced-motion` (no motion at all in that case).
 - Empty states: an outline icon, one line of text, and one action. No illustrations, stock images or cartoon graphics.
 
 ## 4. Chat widget
 
+**Console chrome.** The header reads `support ~ bytesbase`; chrome, labels, statuses and inputs use JetBrains Mono (Latin 400 and 500), dynamically imported once when the panel or `/support` opens. Answer and question text remain sans. Keyboard focus uses a 2 px accent outline with a 2 px offset, except the composer and inline edit textareas, whose single border changes to the accent on focus.
+
 **Layout.** The chat has two presentations that share the same components and state.
-- **Panel (default).** Open the panel with the navbar Support icon; on `/director` and `/director/team` only, use the floating fallback instead because those routes have no navbar. The entry points and panel are available only while authenticated and are hidden on `/support`. At the navbar's `lg` breakpoint and above, the panel overlays the right edge at 420 px wide and full viewport height; it does not resize the page. Below `lg`, it fills the screen with safe-area padding, traps focus and locks page scrolling until closed. The header has the title "Support", an Expand button, a close button and views: Chat, History and My tickets.
+- **Panel (default).** Open the panel with the navbar Support icon; on `/director` and `/director/team` only, use the floating fallback instead because those routes have no navbar. The entry points and panel are available only while authenticated and are hidden on `/support`. At the navbar's `lg` breakpoint and above, the panel overlays the right edge at 420 px wide and full viewport height; it does not resize the page. Below `lg`, it fills the screen with safe-area padding, traps focus and locks page scrolling until closed. The header has the title `support ~ bytesbase`, an Expand button, a close button and views: Chat, History and My tickets.
 - While impersonating, the panel and expanded workspace layer start below the banner and use the remaining viewport height. The banner publishes its measured height as `--impersonation-banner-h`, updates it when resized, and removes it when inactive; Support defaults to a zero offset.
 - **Workspace (expanded).** The Expand button navigates to `/support` with `state: { backgroundLocation, returnTo }` and opens the workspace as a full-screen layer over the page (`role="dialog"`, `aria-modal="true"`, fixed `inset-0`, `z-[80]`, `dvh` and safe-area insets). The page behind stays mounted, with its data, local state and scroll position: the app routes render against `backgroundLocation`. Global location effects (scroll-to-top, scroll-to-hash) use the background location, so opening or closing the layer never resets scroll or refetches. While the layer is open, focus moves into it and is trapped, and page scroll is locked and restored exactly on close. Escape, the Collapse button and browser Back all remove the layer (Collapse calls `navigate(-1)`); the panel then reappears with the same conversation open. A direct visit or reload of `/support` without a background renders the page-less workspace; Collapse there goes to `returnTo` (or `/home`) and reopens the panel. The impersonation banner and the search modal stay above the layer. Desktop layout: a conversation sidebar on the left (about 280 px, collapsible), and a centred message column (at most 720 px wide) with the composer fixed at the bottom. Mobile: the sidebar becomes a drawer opened from a "History" button in the header. The workspace uses the same violet AI surface and the same tokens. It adds no new accent, library or icon set.
 - The open conversation id is kept in `sessionStorage` (the one allowed item) so Expand and Collapse keep the thread. Message text is never stored in the browser.
@@ -69,7 +85,7 @@ Never rely on colour alone. Every chip carries its text label.
 - Each row has a delete action for that conversation only, disabled while it is streaming. Confirm with "Delete this conversation and its messages? This cannot be undone." On confirmation call `DELETE /v1/chat/conversations/{id}`; remove it from history on 204 and clear the current conversation if needed. This is a hard delete. Explicit deletion also removes linked unanswered-question rows; the 90-day conversation TTL can leave such rows behind.
 - States: loading skeleton rows, empty ("No conversations yet" with the New chat action), error with Retry.
 
-**Empty state and starter questions.** A new conversation shows a short heading ("How can I help?"), one line saying what the assistant covers, and up to four starter questions as buttons. Selecting one sends it as a normal message, with a fresh `Idempotency-Key`.
+**Empty state and starter questions.** A new conversation shows a decorative, fixed-width console box typing `> support_ready` once, the heading "Ask about BytesBase", one line saying what the assistant covers, and up to four starter questions as buttons. Reduced motion shows the complete text immediately with a static caret. Selecting a question sends it as a normal message, with a fresh `Idempotency-Key`.
 - Starter questions are static text in the frontend config, chosen by the user's `role` (read from the token the app already holds, never sent to the server as a parameter). They are not generated by the model.
 - Every starter question must be answerable from the published documents. Keep the lists in one file, and keep a copy in `evals/` so the P1-13 evals check that each one retrieves a source and is not low confidence.
 - Examples to start from (replace with questions the documents answer): student and coordinator: "How long does the registration code last?", "How do I bookmark a post?", "Who can create an event?"; admin: "What can an admin do?", "How do I see analytics?"; director: "How long does a tenant impersonation session last?".
@@ -82,12 +98,15 @@ Never rely on colour alone. Every chip carries its text label.
 - Chat transport using axios (not EventSource, because the request is a POST, and not bare fetch). Use a dedicated axios instance for the support API with the axios fetch adapter (`adapter: 'fetch'`, `responseType: 'stream'`, axios 1.7 or later) so the response body is a ReadableStream. If the repo's axios is older, use XHR `onDownloadProgress` and parse only the newly added text. Handle abort via AbortController `signal`, retry on network drop with a visible "reconnect" action (never auto-resend), and parse the SSE events from contracts section 3, including frames split across chunks. Non-2xx responses under `responseType: 'stream'` arrive as a stream: read it to text and parse the contracts section 13 error JSON before mapping. Read Retry-After from `error.response.headers`.
 - Append `token` text as it arrives. Show `tool_status` as one muted line that is replaced by the next one and removed on `done`. Mapping: `kb_search` "Searching documentation", `feature_lookup` "Checking features", `find_similar_tickets` "Checking similar tickets", `my_tickets` "Looking up your tickets", `draft_ticket` "Preparing a draft", `update_draft` "Updating the draft", `escalate` "Contacting a maintainer".
 - If matching active content is restricted to a higher role, render the assistant's role-level refusal as a normal answer, not an error. The stream ends with `done` and has no `sources`; never display restricted document text, titles or IDs.
-- A Stop button aborts the request. The partial answer stays visible and is marked as stopped.
-- The last question can be edited in its own bubble. Save replaces a stopped or failed turn in place; Regenerate also replaces a stopped turn. If either fails, the edited question and a retryable error stay in the conversation, not the composer. A 409 keeps the previous answer parts and displays the conflict notice and Retry inline.
+- A Stop button (a filled red square in the composer) aborts the request. The partial answer stays visible and is marked as stopped.
+- The last question can be edited in its own bubble, with an outlined Cancel button and a solid Save button. Save replaces a stopped or failed turn in place; Regenerate also replaces a stopped turn. If either fails, the edited question and a retryable error stay in the conversation, not the composer. A 409 keeps the previous answer parts and displays the conflict notice and Retry inline.
 - Editing a completed answer instead offers "Send as new question" and explains that the original answer stays. The API cannot replace a completed turn in server history; a "replace last turn" endpoint is future work. The composer keeps its independent draft while editing, but Send is disabled until Save or Cancel. The composer blocks input beyond the 2,000-character limit, and failures appear inside the conversation turn.
 - Never auto-resend a message after a dropped stream, because a draft may already exist. Show a "Reconnect" action that reloads the conversation instead.
-- Sources appear collapsed under the answer ("Sources (n)"). Each shows title, a scope label ("Platform" or "Your university") and the page.
-- Enter sends, Shift+Enter inserts a newline. The composer enforces the 2,000-character limit with a visible counter near the limit.
+- Consecutive answer text parts appear in a bubble; tool status, errors, the stopped label and sources remain plain console lines outside the bubble, in original part order. While streaming with no parts, a plain "Thinking…" status and spinner appear immediately without a bubble or caret. A tool status replaces that line; when text arrives, its bubble contains the streaming caret.
+- Sources appear collapsed under each answer as `▸ sources (n)`, with an expanded-state toggle and a controlled list. The open list shows numbered titles only; titles remain non-interactive.
+- Running tool status uses a braille spinner and the existing status text; finished status uses a check. A streaming answer has a block caret. Errors retain their existing messages and retry actions; rate limits also show a busy notice.
+- Under reduced motion the spinner is a static dot, the caret is static, and the launch-card glow and shimmer are removed.
+- Enter sends, Shift+Enter inserts a newline. The composer enforces the 2,000-character limit and displays the current count.
 
 **Message parts.** An assistant message is an ordered list of typed parts (`text`, `sources`, `tool_status`, `error` in Phase 1; `draft_ticket`, `similar_tickets` and `escalation` in later phases). A registry maps each SSE event type to one component, and adding a feature means adding one registry entry and one component. An unknown event type is ignored without error. A part is replaced in place when a later event has the same key (for example `ticket_id`). The model never produces UI. Every action button is application code that calls an API on a user click.
 
@@ -124,7 +143,7 @@ In `off` and `coming_soon` the chat provider is inert: it reads no sessionStorag
 
 Rollout stages: (1) `off` while the code is merged and deployed; (2) `coming_soon` for everyone, optionally with `VITE_SUPPORT_LIVE_ROLES` to let a pilot role use the real chat; (3) `live` for everyone, once the API URL is set.
 
-**Launch card.** Same violet AI surface and tokens, no new accent, library or icon set. Content: pill "Launching soon"; title "BytesBase Support is coming soon"; body "An assistant that answers your questions about BytesBase using our official documents, with sources you can check."; three cards ("Instant answers", "Built for your role", "Human help when needed", each with its one-line description); a three-step strip "Answers" (In progress), "Tickets" (Next), "Integrations" (Later) with no dates; and a "Got it" button that closes it ("Close" on `/support`). There is no "Notify me" button and no form. A soft violet glow behind the Support icon and a subtle shimmer are switched off when the user prefers reduced motion. Safe-area padding on mobile, 44 px touch targets, 4.5:1 text contrast.
+**Launch card.** Same Support console surface and tokens, no new library or icon set. Content: tag "Launching soon"; title "BytesBase Support is coming soon"; body "An assistant that answers your questions about BytesBase using our official documents, with sources you can check."; three cards ("Instant answers", "Built for your role", "Human help when needed", each with its one-line description); a three-step strip "Answers" (In progress), "Tickets" (Next), "Integrations" (Later) with no dates; and a "Got it" button that closes it ("Close" on `/support`). There is no "Notify me" button and no form. A soft violet glow behind the Support icon and a subtle shimmer are switched off when the user prefers reduced motion. Safe-area padding on mobile, 44 px touch targets, 4.5:1 text contrast.
 
 **Stream comments.** The API sends `: keep-alive` comment lines while an answer is pending. The SSE parser ignores every line that starts with `:`, so they never become an event, an error or an empty token.
 
@@ -196,6 +215,8 @@ Copy is plain and short. No exclamation marks, no emoji, no humour.
 ## 11. Tests
 
 Component tests for each state (loading, empty, error, permission denied, streaming, aborted, rate limited, conflict), using the repo's existing test setup. No new UI libraries without approval.
+
+Console restyle verification: automated tests cover source disclosure, starter cards, status markup and reduced-motion CSS; the build emits the mono fonts separately. The muted-token contrast was calculated against the three console backgrounds. No browser visual, viewport, keyboard-focus appearance or live API verification was performed.
 
 ## 12. Do not
 

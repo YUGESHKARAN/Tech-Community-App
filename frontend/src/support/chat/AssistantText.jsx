@@ -191,7 +191,7 @@ export default function AssistantText({ text }) {
         const spacing = index ? "mt-2 " : "";
         if (block.type === "paragraph") {
           return (
-            <p key={index} className={`${spacing}whitespace-pre-wrap break-words text-sm leading-6 text-slate-200`}>
+            <p key={index} className={`${spacing}whitespace-pre-wrap break-words text-sm leading-6 text-[var(--sc-text)]`}>
               {block.lines.map((line, lineIndex) => (
                 <Fragment key={lineIndex}>
                   {lineIndex > 0 && <br />}
@@ -204,11 +204,11 @@ export default function AssistantText({ text }) {
         if (block.type === "table") {
           return (
             <div key={index} className={`${spacing}max-w-full overflow-x-auto`}>
-              <table className="w-full border-collapse text-left text-sm leading-6 text-slate-200">
+              <table className="w-full border-collapse text-left text-sm leading-6 text-[var(--sc-text)]">
                 <thead>
                   <tr>
                     {block.header.map((cell, cellIndex) => (
-                      <th key={cellIndex} className="border border-white/[0.08] bg-white/[0.04] px-3 py-2 font-semibold">
+                      <th key={cellIndex} className="border border-[var(--sc-border)] bg-[var(--sc-raised)] px-3 py-2 font-semibold">
                         {parseInline(cell).nodes}
                       </th>
                     ))}
@@ -218,7 +218,7 @@ export default function AssistantText({ text }) {
                   {block.rows.map((row, rowIndex) => (
                     <tr key={rowIndex}>
                       {block.header.map((_, cellIndex) => (
-                        <td key={cellIndex} className="border border-white/[0.08] px-3 py-2">
+                        <td key={cellIndex} className="border border-[var(--sc-border)] px-3 py-2">
                           {parseInline(row[cellIndex] || "").nodes}
                         </td>
                       ))}
@@ -231,7 +231,7 @@ export default function AssistantText({ text }) {
         }
         const List = block.type;
         return (
-          <List key={index} start={block.type === "ol" ? block.start : undefined} className={`${spacing}${block.type === "ol" ? "list-decimal" : "list-disc"} space-y-1 whitespace-pre-wrap break-words pl-5 text-sm leading-6 text-slate-200`}>
+          <List key={index} start={block.type === "ol" ? block.start : undefined} className={`${spacing}${block.type === "ol" ? "list-decimal" : "list-disc"} space-y-1 whitespace-pre-wrap break-words pl-5 text-sm leading-6 text-[var(--sc-text)]`}>
             {block.items.map((item, itemIndex) => (
               <li key={itemIndex}>
                 {inline(item.text)}

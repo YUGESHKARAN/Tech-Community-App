@@ -7,7 +7,6 @@ import { MAX_MESSAGE_LENGTH } from "../chat/messageLimits";
 export default function SupportComposer({ compact = false }) {
   const textareaRef = useRef(null);
   const { composerValue: value, setComposerValue: setValue, sendMessage, editing, stopStreaming, streaming, offline, composerFocusVersion } = useSupportChat();
-  const showCounter = value.length >= 1800;
   const maxTextareaHeight = 200;
 
   useEffect(() => {
@@ -32,21 +31,22 @@ export default function SupportComposer({ compact = false }) {
 
   return (
     <form
-      className={`border-t border-white/[0.08] bg-[#0c0a17] px-3 pt-3 ${compact ? "sm:px-4" : "px-4"}`}
+      className={`support-mono border-t border-[var(--sc-border)] bg-[var(--sc-bg)] px-3 pt-3 ${compact ? "sm:px-4" : "px-4"}`}
       style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <div className="relative mx-auto max-w-[720px] rounded-2xl border border-white/[0.1] bg-[#12151c] p-1.5 focus-within:ring-2 focus-within:ring-violet-400/40 focus-within:ring-offset-2 focus-within:ring-offset-[#0c0a17]">
+      <div className="support-composer-field relative mx-auto max-w-[720px] rounded-md border border-[var(--sc-border)] bg-[var(--sc-surface)] p-1.5 focus-within:border-[var(--sc-accent)]">
+        <span aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-[var(--sc-accent)]">&gt;</span>
         <label className="sr-only" htmlFor={compact ? "support-message-panel" : "support-message-workspace"}>
           Message Support
         </label>
         <textarea
           ref={textareaRef}
           id={compact ? "support-message-panel" : "support-message-workspace"}
-          className="block min-h-11 w-full resize-none bg-transparent py-2 pl-2 pr-12 text-sm leading-6 text-slate-100 placeholder:text-slate-500 focus:outline-none"
+          className="support-input support-composer-input block min-h-11 w-full resize-none bg-transparent py-2 pl-7 pr-12 text-sm leading-6 text-[var(--sc-text)] placeholder:text-[var(--sc-text-muted)]"
           placeholder={offline ? "You are offline" : "Ask a question"}
           value={value}
           maxLength={MAX_MESSAGE_LENGTH}
@@ -65,11 +65,10 @@ export default function SupportComposer({ compact = false }) {
             type="button"
             aria-label="Stop response"
             title="Stop response"
-            // className="absolute bottom-1.5  right-1.5 flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.06] text-slate-100 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50"
-            className="absolute bottom-1.5  right-1.5 flex h-11 w-11 items-center justify-center  "
+            className="absolute bottom-1.5 right-1.5 flex h-11 w-11 items-center justify-center"
             onClick={stopStreaming}
           >
-            <Square size={14} className="text-red-500 rounded bg-red-500" aria-hidden="true" />
+            <Square size={14} className="rounded bg-[var(--sc-stop)] text-[var(--sc-stop)]" aria-hidden="true" />
           </button>
         ) : (
           <button
@@ -77,19 +76,23 @@ export default function SupportComposer({ compact = false }) {
             aria-label="Send message"
             title="Send message"
             disabled={!value.trim() || offline || Boolean(editing)}
-            className="absolute bottom-1.5 right-1.5 flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500 text-white transition-colors hover:bg-violet-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50 disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-slate-500"
+            className="absolute bottom-1.5 right-1.5 flex h-11 w-11 items-center justify-center rounded-md bg-[var(--sc-accent-solid)] text-white disabled:cursor-not-allowed disabled:bg-[var(--sc-raised)] disabled:text-[var(--sc-text-muted)]"
           >
             <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
           </button>
         )}
       </div>
-      {editing && <p className="mx-auto mt-2 max-w-[720px] px-1 text-xs text-slate-400">Save or cancel your edit first</p>}
-      {showCounter && (
-        <p className="mx-auto mt-1 max-w-[720px] px-1 text-right text-xs tabular-nums text-slate-400" aria-live="polite">
-          {value.length}/2,000
+      {editing && <p className="mx-auto mt-2 max-w-[720px] px-1 text-xs text-[var(--sc-text-2)]">Save or cancel your edit first</p>}
+      {value.length >= 1800 ? (
+        <p className="mx-auto mt-1 max-w-[720px] px-1 text-right text-xs tabular-nums text-[var(--sc-text-muted)]" aria-live="polite">
+          {value.length}/{MAX_MESSAGE_LENGTH}
+        </p>
+      ) : (
+        <p className="mx-auto mt-1 max-w-[720px] px-1 text-right text-xs tabular-nums text-[var(--sc-text-muted)]">
+          {value.length}/{MAX_MESSAGE_LENGTH}
         </p>
       )}
-      {offline && <p className="mx-auto mt-2 max-w-[720px] px-1 text-xs text-amber-300" role="status">You are offline.</p>}
+      {offline && <p className="mx-auto mt-2 max-w-[720px] px-1 text-xs text-[var(--sc-warn)]" role="status">You are offline.</p>}
     </form>
   );
 }

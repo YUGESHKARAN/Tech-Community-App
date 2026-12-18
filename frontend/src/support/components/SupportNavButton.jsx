@@ -18,7 +18,7 @@ export default function SupportNavButton({ desktop = false }) {
   return (
     <button
       type="button"
-      className={`group relative h-[27px] w-[27px] shrink-0 items-center justify-center rounded-md text-white/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 ${desktop ? "hidden lg:inline-flex" : "inline-flex lg:hidden"}`}
+      className={`support-surface group relative h-[27px] w-[27px] shrink-0 items-center justify-center rounded-md text-[var(--sc-text-2)] hover:text-[var(--sc-text)] ${desktop ? "hidden lg:inline-flex" : "inline-flex lg:hidden"}`}
       aria-label={comingSoon ? "Support, coming soon" : "Support"}
       aria-expanded={open}
       aria-controls="support-panel"
@@ -29,7 +29,7 @@ export default function SupportNavButton({ desktop = false }) {
         <span
           aria-hidden="true"
           data-testid="support-soon-dot"
-          className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-violet-400 ring-2 ring-[#0c0a17]"
+          className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[var(--sc-accent)] ring-2 ring-[var(--sc-bg)]"
         />
       )}
       <NavTooltip>{comingSoon ? "Support (coming soon)" : "Support"}</NavTooltip>

@@ -187,7 +187,7 @@ describe("conversation history", () => {
     await openDelete("Chat");
     confirmDelete();
     await waitFor(() => expect(sessionStorage.getItem("support_conversation_id")).toBeNull());
-    expect(await screen.findByText("How can I help?")).toBeInTheDocument();
+    expect(await screen.findByText("Ask about BytesBase")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Message Support" })).toHaveFocus());
   });
 

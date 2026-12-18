@@ -27,26 +27,26 @@ export default function DeleteConversationDialog({ onCancel, onConfirm }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[color:color-mix(in_srgb,var(--sc-bg)_70%,transparent)] p-4">
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="delete-conversation-title"
         aria-describedby="delete-conversation-description"
         onKeyDown={handleKeyDown}
-        className="w-full max-w-sm rounded-xl border border-white/[0.08] bg-[#12151c] p-5 text-slate-100"
+        className="w-full max-w-sm rounded-md border border-[var(--sc-border)] bg-[var(--sc-surface)] p-5 text-[var(--sc-text)]"
       >
         <h2 id="delete-conversation-title" className="text-base font-semibold">
           Delete this conversation?
         </h2>
-        <p id="delete-conversation-description" className="mt-3 text-sm text-slate-300">
+        <p id="delete-conversation-description" className="mt-3 text-sm text-[var(--sc-text-2)]">
           This permanently deletes the conversation and its messages. It cannot be undone.
         </p>
         <div className="mt-5 flex justify-end gap-2">
-          <button ref={cancelRef} onClick={onCancel} className="min-h-11 rounded-lg px-4 text-sm text-slate-200 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40">
+          <button ref={cancelRef} onClick={onCancel} className="min-h-11 rounded-lg px-4 text-sm text-[var(--sc-text)] hover:bg-[var(--sc-raised)] ">
             Cancel
           </button>
-          <button ref={deleteRef} onClick={onConfirm} className="min-h-11 rounded-lg bg-violet-500 px-4 text-sm font-medium text-white hover:bg-violet-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40">
+          <button ref={deleteRef} onClick={onConfirm} className="min-h-11 rounded-lg bg-[var(--sc-accent-solid)] px-4 text-sm font-medium text-white hover:bg-[var(--sc-accent-solid)] ">
             Delete
           </button>
         </div>
