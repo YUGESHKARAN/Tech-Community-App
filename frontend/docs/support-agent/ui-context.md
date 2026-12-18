@@ -220,4 +220,4 @@ Console restyle verification: automated tests cover source disclosure, starter c
 
 ## 12. Do not
 
-Emoji, stock or cartoon illustrations, playful fonts, gradient fills, glow, more than one accent per surface, new icon sets, `dark:` variants, storing chat content in the browser, auto-resending messages, showing internal repo names to students or coordinators.
+Emoji, stock or cartoon illustrations, playful fonts, gradient fills, glow, accents other than violet (except emerald for source titles and starter-card prompt glyphs), new icon sets, `dark:` variants, storing chat content in the browser, auto-resending messages, showing internal repo names to students or coordinators.

@@ -234,7 +234,7 @@ export default function MessageList({ compact = false }) {
                 The connection was interrupted. Your message was not sent again.
               </p>
               <button
-                className="mt-2 min-h-11 rounded-lg bg-[var(--sc-accent-solid)] px-3 text-sm font-medium text-white hover:bg-[var(--sc-accent-solid)] "
+                className="mt-2 min-h-11 rounded-lg bg-[var(--sc-accent-solid)] px-3 text-sm font-medium text-white hover:bg-[var(--sc-accent-solid-hover)] "
                 onClick={reconnect}
               >
                 Reconnect

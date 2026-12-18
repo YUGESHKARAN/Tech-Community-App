@@ -76,7 +76,7 @@ export default function SupportComposer({ compact = false }) {
             aria-label="Send message"
             title="Send message"
             disabled={!value.trim() || offline || Boolean(editing)}
-            className="absolute bottom-1.5 right-1.5 flex h-11 w-11 items-center justify-center rounded-md bg-[var(--sc-accent-solid)] text-white disabled:cursor-not-allowed disabled:bg-[var(--sc-raised)] disabled:text-[var(--sc-text-muted)]"
+            className="absolute bottom-1.5 right-1.5 flex h-11 w-11 items-center justify-center rounded-md bg-[var(--sc-accent-solid)] text-white hover:bg-[var(--sc-accent-solid-hover)] disabled:cursor-not-allowed disabled:bg-[var(--sc-raised)] disabled:text-[var(--sc-text-muted)] disabled:hover:bg-[var(--sc-raised)]"
           >
             <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
           </button>

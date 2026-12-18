@@ -106,7 +106,7 @@ export default function SupportComingSoon({ onClose, closeLabel = "Got it" }) {
 
         <button
           type="button"
-          className="support-mono mt-4 flex min-h-11 w-full items-center justify-center rounded-md bg-[var(--sc-accent-solid)] px-4 text-sm font-medium text-white"
+          className="support-mono mt-4 flex min-h-11 w-full items-center justify-center rounded-md bg-[var(--sc-accent-solid)] px-4 text-sm font-medium text-white hover:bg-[var(--sc-accent-solid-hover)]"
           onClick={onClose}
         >
           {closeLabel}

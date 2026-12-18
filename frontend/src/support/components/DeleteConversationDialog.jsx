@@ -46,7 +46,7 @@ export default function DeleteConversationDialog({ onCancel, onConfirm }) {
           <button ref={cancelRef} onClick={onCancel} className="min-h-11 rounded-lg px-4 text-sm text-[var(--sc-text)] hover:bg-[var(--sc-raised)] ">
             Cancel
           </button>
-          <button ref={deleteRef} onClick={onConfirm} className="min-h-11 rounded-lg bg-[var(--sc-accent-solid)] px-4 text-sm font-medium text-white hover:bg-[var(--sc-accent-solid)] ">
+          <button ref={deleteRef} onClick={onConfirm} className="min-h-11 rounded-lg bg-[var(--sc-accent-solid)] px-4 text-sm font-medium text-white hover:bg-[var(--sc-accent-solid-hover)] ">
             Delete
           </button>
         </div>

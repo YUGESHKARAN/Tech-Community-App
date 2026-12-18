@@ -69,7 +69,7 @@ export default function ConversationHistory({ onSelect }) {
       <div className="flex items-center justify-between gap-2 p-3">
         <h2 className="text-sm font-semibold text-[var(--sc-text)]">History</h2>
         <button
-          className="min-h-11 rounded-lg bg-[var(--sc-accent-solid)] px-3 text-xs font-medium text-white transition-colors hover:bg-[var(--sc-accent-solid)] "
+          className="min-h-11 rounded-lg bg-[var(--sc-accent-solid)] px-3 text-xs font-medium text-white transition-colors hover:bg-[var(--sc-accent-solid-hover)] "
           onClick={() => {
             newChat();
             onSelect?.();
