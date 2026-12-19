@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getErrorMessage, SupportApiError } from "./supportErrors";
-import { readRetryAfter } from "./supportClient";
+import { getErrorMessage, SupportApiError } from "../supportErrors";
+import { readRetryAfter } from "../supportClient";
 
 describe("support error messages", () => {
   it("maps unauthorized errors to a chat-specific message", () => {

@@ -1,15 +1,15 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
-const Discussion = require("../models/communityDiscussions/discussionsSchema");
-const DiscussionReply = require("../models/communityDiscussions/discussionsReplySchema");
-const CommunityMembership = require("../models/communityMembershipSchema");
-const { CommunityTag } = require("../models/communityDiscussions/communityTagAndSettingsSchema");
-const Community = require("../models/communitySchema");
-const { Author, Post } = require("../models/blogAuthorSchema");
-const Upvote = require("../models/communityDiscussions/upvoteSchema");
-const { DailyEventLog } = require("../models/performanceTracker/performanceTrackerSchema");
-const notificationQueuePath = require.resolve("../services/notificationQueue");
+const Discussion = require("../../models/communityDiscussions/discussionsSchema");
+const DiscussionReply = require("../../models/communityDiscussions/discussionsReplySchema");
+const CommunityMembership = require("../../models/communityMembershipSchema");
+const { CommunityTag } = require("../../models/communityDiscussions/communityTagAndSettingsSchema");
+const Community = require("../../models/communitySchema");
+const { Author, Post } = require("../../models/blogAuthorSchema");
+const Upvote = require("../../models/communityDiscussions/upvoteSchema");
+const { DailyEventLog } = require("../../models/performanceTracker/performanceTrackerSchema");
+const notificationQueuePath = require.resolve("../../services/notificationQueue");
 require.cache[notificationQueuePath] = {
   id: notificationQueuePath,
   filename: notificationQueuePath,
@@ -21,7 +21,7 @@ require.cache[notificationQueuePath] = {
     notifyDiscussionAnswerUnmarked: () => {},
   },
 };
-const { updateDiscussion, deleteDiscussion, markSolved } = require("./discussions.Controller");
+const { updateDiscussion, deleteDiscussion, markSolved } = require("../discussions.Controller");
 
 const id = () => new mongoose.Types.ObjectId().toString();
 const lean = (value) => ({ lean: async () => value });

@@ -1,19 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { SupportChatProvider } from "../chat/SupportChatContext";
-import SupportComposer from "../components/SupportComposer";
-import { supportClient } from "./supportClient";
+import { SupportChatProvider } from "../../chat/SupportChatContext";
+import SupportComposer from "../../components/SupportComposer";
+import { supportClient } from "../supportClient";
 
 vi.hoisted(() => {
   vi.stubEnv("VITE_SUPPORT_API_URL", "http://localhost:8001");
 });
 
-vi.mock("../../AuthContext", () => ({
+vi.mock("../../../AuthContext", () => ({
   useAuth: () => ({ isAuthenticated: true }),
 }));
 
-vi.mock("../../utils/authToken", () => ({
+vi.mock("../../../utils/authToken", () => ({
   getAuthToken: () => "test-token",
 }));
 

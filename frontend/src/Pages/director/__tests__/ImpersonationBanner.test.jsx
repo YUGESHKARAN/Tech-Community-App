@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import ImpersonationBanner from "./ImpersonationBanner";
+import ImpersonationBanner from "../ImpersonationBanner";
 
 const impersonation = vi.hoisted(() => ({ isActive: true }));
 
-vi.mock("../../hooks/director/Useimpersonation", () => ({
+vi.mock("../../../hooks/director/Useimpersonation", () => ({
   default: () => ({ ...impersonation, meta: { tenantName: "University" }, timeLeft: 600, exit: vi.fn() }),
 }));
 

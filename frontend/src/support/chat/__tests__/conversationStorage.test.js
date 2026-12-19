@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { migrateSessionStorage } from "../../utils/encode";
+import { migrateSessionStorage } from "../../../utils/encode";
 
 afterEach(() => {
   sessionStorage.clear();

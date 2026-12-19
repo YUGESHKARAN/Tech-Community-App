@@ -1,6 +1,6 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { communityPath, communityShareData, shareCommunity } from "./shareCommunity.js";
+import { communityPath, communityShareData, shareCommunity } from "../shareCommunity.js";
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");

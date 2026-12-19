@@ -2,16 +2,16 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
 const { S3Client, DeleteObjectCommand } = require("@aws-sdk/client-s3");
-const { Author } = require("../models/blogAuthorSchema");
+const { Author } = require("../../models/blogAuthorSchema");
 
-const otpStorePath = require.resolve("../utils/otpStore");
+const otpStorePath = require.resolve("../../utils/otpStore");
 require.cache[otpStorePath] = {
   id: otpStorePath,
   filename: otpStorePath,
   loaded: true,
   exports: { saveOTP: async () => {}, verifyOTP: async () => {} },
 };
-const { updateAuthor } = require("./authorDetail.Controller");
+const { updateAuthor } = require("../authorDetail.Controller");
 
 test("profile removal preserves update behavior and handles failures", async (t) => {
   const authorId = new mongoose.Types.ObjectId();

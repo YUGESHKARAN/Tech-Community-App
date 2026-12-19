@@ -1,15 +1,15 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { Author } = require("../models/blogAuthorSchema");
+const { Author } = require("../../models/blogAuthorSchema");
 
-const otpStorePath = require.resolve("../utils/otpStore");
+const otpStorePath = require.resolve("../../utils/otpStore");
 require.cache[otpStorePath] = {
   id: otpStorePath,
   filename: otpStorePath,
   loaded: true,
   exports: { saveOTP: async () => {}, verifyOTP: async () => {} },
 };
-const { getAnnouncements } = require("./authorDetail.Controller");
+const { getAnnouncements } = require("../authorDetail.Controller");
 
 const response = () => ({
   status(code) { this.statusCode = code; return this; },

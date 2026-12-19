@@ -3,24 +3,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Link, MemoryRouter, Route, UNSAFE_NavigationContext as NavigationContext, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useContext } from "react";
-import { SupportChatProvider } from "./chat/SupportChatContext";
-import { SupportPanelProvider } from "./SupportPanelContext";
-import SupportChatRoot from "./SupportChatRoot";
-import SupportNavButton from "./components/SupportNavButton";
-import BackgroundRoutes from "./BackgroundRoutes";
-import ScrollTop from "../components/ScrollTop";
-import ScrollToHash from "../utils/ScrollToHash";
-import SupportWorkspace from "./SupportWorkspace";
-import { getConversation, listConversations } from "./api/conversationAdapter";
-import { streamChat } from "./api/supportClient";
+import { SupportChatProvider } from "../chat/SupportChatContext";
+import { SupportPanelProvider } from "../SupportPanelContext";
+import SupportChatRoot from "../SupportChatRoot";
+import SupportNavButton from "../components/SupportNavButton";
+import BackgroundRoutes from "../BackgroundRoutes";
+import ScrollTop from "../../components/ScrollTop";
+import ScrollToHash from "../../utils/ScrollToHash";
+import SupportWorkspace from "../SupportWorkspace";
+import { getConversation, listConversations } from "../api/conversationAdapter";
+import { streamChat } from "../api/supportClient";
 
-vi.mock("../AuthContext", () => ({
+vi.mock("../../AuthContext", () => ({
   useAuth: () => ({ isAuthenticated: true }),
 }));
-vi.mock("../utils/encode", () => ({ getItem: () => "student" }));
-vi.mock("../utils/authToken", () => ({ getAuthToken: () => null }));
-vi.mock("./api/supportClient", () => ({ streamChat: vi.fn(), deleteConversation: vi.fn() }));
-vi.mock("./api/conversationAdapter", () => ({
+vi.mock("../../utils/encode", () => ({ getItem: () => "student" }));
+vi.mock("../../utils/authToken", () => ({ getAuthToken: () => null }));
+vi.mock("../api/supportClient", () => ({ streamChat: vi.fn(), deleteConversation: vi.fn() }));
+vi.mock("../api/conversationAdapter", () => ({
   getConversation: vi.fn(),
   listConversations: vi.fn(),
 }));

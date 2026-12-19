@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterCommunities } from "./filterCommunities.js";
+import { filterCommunities } from "../filterCommunities.js";
 
 const communities = [
   { _id: "quiet", createdAt: "2026-01-03T00:00:00Z", weeklyPostCount: 0 },

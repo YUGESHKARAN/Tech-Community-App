@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { handleExpiredSession } from "../../utils/expiredSession";
+import { handleExpiredSession } from "../../../utils/expiredSession";
 
-vi.mock("../../utils/expiredSession", () => ({
+vi.mock("../../../utils/expiredSession", () => ({
   handleExpiredSession: vi.fn(),
 }));
 
-vi.mock("../../utils/authToken", () => ({
+vi.mock("../../../utils/authToken", () => ({
   getAuthToken: () => "test-token",
 }));
 
@@ -19,8 +19,8 @@ afterEach(() => {
 describe("support authentication failures", () => {
   it("rejects support 401 responses without logging out, while platform 401 handling remains intact", async () => {
     vi.stubEnv("VITE_SUPPORT_API_URL", "http://localhost:8001");
-    const { supportClient } = await import("./supportClient");
-    const { default: platformClient } = await import("../../instances/Axiosinstances");
+    const { supportClient } = await import("../supportClient");
+    const { default: platformClient } = await import("../../../instances/Axiosinstances");
     const error = { response: { status: 401 } };
 
     await expect(supportClient.get("/test", {
@@ -39,8 +39,8 @@ describe("support authentication failures", () => {
   });
 
   it("maps a streamed 401 even when its error body has no unauthorized code", async () => {
-    const { streamChat, supportClient } = await import("./supportClient");
-    const { getErrorMessage } = await import("./supportErrors");
+    const { streamChat, supportClient } = await import("../supportClient");
+    const { getErrorMessage } = await import("../supportErrors");
     const bytes = new TextEncoder().encode('{"error":{"code":"internal"}}');
     let read = false;
     vi.spyOn(supportClient, "post").mockRejectedValue({

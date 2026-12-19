@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import MessageList, { EmptyState } from "./MessageList";
+import MessageList, { EmptyState } from "../MessageList";
 
 const state = vi.hoisted(() => ({
   messages: [
@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
   replaceTurn: vi.fn(),
 }));
 
-vi.mock("../chat/SupportChatContext", () => ({
+vi.mock("../../chat/SupportChatContext", () => ({
   useSupportChat: () => state,
 }));
 
