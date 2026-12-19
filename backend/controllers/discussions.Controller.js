@@ -777,7 +777,7 @@ const getDiscussionById = async (req, res) => {
 /**
  * PATCH /api/communities/:communityId/discussions/:discussionId
  * Update title, body, category, tags, linkedPostId.
- * Only the author or a coordinator can edit.
+ * Only the author or a tenant admin can edit.
  */
 const updateDiscussion = async (req, res) => {
   const { communityId, discussionId } = req.params;
@@ -785,18 +785,13 @@ const updateDiscussion = async (req, res) => {
   const { title, body, category, tags, linkedPostId } = req.body;
 
   try {
-    const [discussion, communityRole] = await Promise.all([
-      Discussion.findOne({ _id: discussionId, tenantId, communityId }),
-      getUserCommunityRole(tenantId, communityId, authorId),
-    ]);
+    const discussion = await Discussion.findOne({ _id: discussionId, tenantId, communityId });
 
     if (!discussion)
       return res.status(404).json({ message: "Discussion not found" });
 
     const isAuthor = discussion.authorId.toString() === authorId.toString();
-    const isCoordinator = communityRole === "coordinator";
-
-    if (!isAuthor && !isCoordinator) {
+    if (!isAuthor && await getGlobalRole(tenantId, authorId) !== "admin") {
       return res
         .status(403)
         .json({ message: "Not authorised to edit this discussion" });
@@ -869,25 +864,20 @@ const updateDiscussion = async (req, res) => {
 
 /**
  * DELETE /api/communities/:communityId/discussions/:discussionId
- * Author or coordinator can delete. Cascades to replies and upvotes.
+ * Author or tenant admin can delete. Cascades to replies and upvotes.
  */
 const deleteDiscussion = async (req, res) => {
   const { communityId, discussionId } = req.params;
   const { tenantId, authorId } = req.user;
 
   try {
-    const [discussion, communityRole] = await Promise.all([
-      Discussion.findOne({ _id: discussionId, tenantId, communityId }),
-      getUserCommunityRole(tenantId, communityId, authorId),
-    ]);
+    const discussion = await Discussion.findOne({ _id: discussionId, tenantId, communityId });
 
     if (!discussion)
       return res.status(404).json({ message: "Discussion not found" });
 
     const isAuthor = discussion.authorId.toString() === authorId.toString();
-    const isCoordinator = communityRole === "coordinator";
-
-    if (!isAuthor && !isCoordinator) {
+    if (!isAuthor && await getGlobalRole(tenantId, authorId) !== "admin") {
       return res
         .status(403)
         .json({ message: "Not authorised to delete this discussion" });

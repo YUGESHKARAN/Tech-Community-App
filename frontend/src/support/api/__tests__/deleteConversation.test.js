@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteConversation, supportClient } from "./supportClient";
+import { deleteConversation, supportClient } from "../supportClient";
 
 afterEach(() => vi.restoreAllMocks());
 

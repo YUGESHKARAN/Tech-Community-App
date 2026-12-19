@@ -2,35 +2,35 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEffect, useRef } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { SupportChatProvider } from "./SupportChatContext";
-import MessageList from "../components/MessageList";
-import SupportComposer from "../components/SupportComposer";
-import SupportChatRoot from "../SupportChatRoot";
-import { SupportPanelProvider } from "../SupportPanelContext";
-import SupportNavButton from "../components/SupportNavButton";
-import SupportWorkspace from "../SupportWorkspace";
-import { useSupportChat } from "./SupportChatContext";
-import { fetchConversation, streamChat } from "../api/supportClient";
-import { getConversation, listConversations } from "../api/conversationAdapter";
-import { getAuthToken } from "../../utils/authToken";
-import { SupportApiError } from "../api/supportErrors";
+import { SupportChatProvider } from "../SupportChatContext";
+import MessageList from "../../components/MessageList";
+import SupportComposer from "../../components/SupportComposer";
+import SupportChatRoot from "../../SupportChatRoot";
+import { SupportPanelProvider } from "../../SupportPanelContext";
+import SupportNavButton from "../../components/SupportNavButton";
+import SupportWorkspace from "../../SupportWorkspace";
+import { useSupportChat } from "../SupportChatContext";
+import { fetchConversation, streamChat } from "../../api/supportClient";
+import { getConversation, listConversations } from "../../api/conversationAdapter";
+import { getAuthToken } from "../../../utils/authToken";
+import { SupportApiError } from "../../api/supportErrors";
 
-vi.mock("../../AuthContext", () => ({
+vi.mock("../../../AuthContext", () => ({
   useAuth: () => ({ isAuthenticated: true }),
 }));
 
-vi.mock("../../utils/authToken", () => ({
+vi.mock("../../../utils/authToken", () => ({
   getAuthToken: vi.fn(() => null),
 }));
 
-vi.mock("../api/supportClient", () => ({
+vi.mock("../../api/supportClient", () => ({
   streamChat: vi.fn(),
   deleteConversation: vi.fn(),
   fetchConversation: vi.fn(),
   fetchConversationPage: vi.fn(),
 }));
 
-vi.mock("../api/conversationAdapter", () => ({
+vi.mock("../../api/conversationAdapter", () => ({
   getConversation: vi.fn(),
   listConversations: vi.fn(),
 }));
@@ -681,7 +681,7 @@ describe("support chat state", () => {
         next_cursor: null,
       },
     });
-    const adapter = await vi.importActual("../api/conversationAdapter");
+    const adapter = await vi.importActual("../../api/conversationAdapter");
     getConversation.mockImplementation(adapter.getConversation);
 
     renderInProvider(<ReopenChatHarness />);

@@ -1,27 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import ConversationHistory from "./ConversationHistory";
-import MessageList from "./MessageList";
-import { SupportChatProvider } from "../chat/SupportChatContext";
-import { getConversation, listConversations } from "../api/conversationAdapter";
-import { deleteConversation, streamChat } from "../api/supportClient";
-import SupportComposer from "./SupportComposer";
+import ConversationHistory from "../ConversationHistory";
+import MessageList from "../MessageList";
+import { SupportChatProvider } from "../../chat/SupportChatContext";
+import { getConversation, listConversations } from "../../api/conversationAdapter";
+import { deleteConversation, streamChat } from "../../api/supportClient";
+import SupportComposer from "../SupportComposer";
 
-vi.mock("../api/supportClient", () => ({
+vi.mock("../../api/supportClient", () => ({
   deleteConversation: vi.fn(),
   streamChat: vi.fn(),
 }));
 
-vi.mock("../../AuthContext", () => ({
+vi.mock("../../../AuthContext", () => ({
   useAuth: () => ({ isAuthenticated: true }),
 }));
 
-vi.mock("../../utils/authToken", () => ({
+vi.mock("../../../utils/authToken", () => ({
   getAuthToken: () => null,
 }));
 
-vi.mock("../api/conversationAdapter", () => ({
+vi.mock("../../api/conversationAdapter", () => ({
   getConversation: vi.fn(),
   listConversations: vi.fn(),
 }));

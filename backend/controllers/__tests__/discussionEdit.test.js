@@ -1,13 +1,15 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
-const Discussion = require("../models/communityDiscussions/discussionsSchema");
-const DiscussionReply = require("../models/communityDiscussions/discussionsReplySchema");
-const CommunityMembership = require("../models/communityMembershipSchema");
-const { CommunityTag } = require("../models/communityDiscussions/communityTagAndSettingsSchema");
-const Community = require("../models/communitySchema");
-const { Author, Post } = require("../models/blogAuthorSchema");
-const notificationQueuePath = require.resolve("../services/notificationQueue");
+const Discussion = require("../../models/communityDiscussions/discussionsSchema");
+const DiscussionReply = require("../../models/communityDiscussions/discussionsReplySchema");
+const CommunityMembership = require("../../models/communityMembershipSchema");
+const { CommunityTag } = require("../../models/communityDiscussions/communityTagAndSettingsSchema");
+const Community = require("../../models/communitySchema");
+const { Author, Post } = require("../../models/blogAuthorSchema");
+const Upvote = require("../../models/communityDiscussions/upvoteSchema");
+const { DailyEventLog } = require("../../models/performanceTracker/performanceTrackerSchema");
+const notificationQueuePath = require.resolve("../../services/notificationQueue");
 require.cache[notificationQueuePath] = {
   id: notificationQueuePath,
   filename: notificationQueuePath,
@@ -19,7 +21,7 @@ require.cache[notificationQueuePath] = {
     notifyDiscussionAnswerUnmarked: () => {},
   },
 };
-const { updateDiscussion, markSolved } = require("./discussions.Controller");
+const { updateDiscussion, deleteDiscussion, markSolved } = require("../discussions.Controller");
 
 const id = () => new mongoose.Types.ObjectId().toString();
 const lean = (value) => ({ lean: async () => value });
@@ -32,13 +34,16 @@ test("editing discussion fields validates scope, permissions, and solved state",
   const tagId = id();
   const postId = id();
   let discussion = { authorId, category: "qa", isSolved: false, solvedReplyId: null, linkedPostId: null };
-  let membership = null;
+  let globalRole = "student";
   let validTags = 1;
   let post = true;
   let result = { _id: discussionId };
   let captured;
   t.mock.method(Discussion, "findOne", async () => discussion);
-  t.mock.method(CommunityMembership, "findOne", () => lean(membership));
+  t.mock.method(Author, "findOne", (filter) => {
+    assert.equal(filter.tenantId, tenantId);
+    return lean(globalRole ? { role: globalRole } : null);
+  });
   t.mock.method(CommunityTag, "countDocuments", async (filter) => {
     assert.equal(filter.tenantId, tenantId);
     assert.equal(filter.communityId, communityId);
@@ -91,13 +96,68 @@ test("editing discussion fields validates scope, permissions, and solved state",
   assert.equal(res.statusCode, 200);
   res = await invoke({ body: "Not authorised" }, id());
   assert.equal(res.statusCode, 403);
-  membership = { role: "coordinator" };
+  globalRole = "coordinator";
   res = await invoke({ body: "Coordinator edit" }, id());
+  assert.equal(res.statusCode, 403);
+  globalRole = "director";
+  res = await invoke({ body: "Director edit" }, id());
+  assert.equal(res.statusCode, 403);
+  globalRole = "admin";
+  res = await invoke({ body: "Admin edit" }, id());
   assert.equal(res.statusCode, 200);
   discussion = { ...discussion, isSolved: false, solvedReplyId: null };
   result = null;
   res = await invoke({ category: "idea" });
   assert.equal(res.statusCode, 409);
+});
+
+test("only the discussion author or a same-tenant admin can delete", async (t) => {
+  const tenantId = "tenant";
+  const communityId = id();
+  const discussionId = id();
+  const authorId = id();
+  let globalRole = "coordinator";
+  let discussion = { authorId };
+  let deleted = 0;
+  const session = {
+    withTransaction: async (callback) => callback(),
+    endSession: async () => {},
+  };
+  t.mock.method(Discussion, "findOne", async (filter) => {
+    assert.deepEqual(filter, { _id: discussionId, tenantId, communityId });
+    return discussion;
+  });
+  t.mock.method(Author, "findOne", (filter) => {
+    assert.equal(filter.tenantId, tenantId);
+    return lean(globalRole ? { role: globalRole } : null);
+  });
+  t.mock.method(DiscussionReply, "find", () => lean([]));
+  t.mock.method(mongoose, "startSession", async () => session);
+  t.mock.method(Discussion, "deleteOne", async () => { deleted++; });
+  t.mock.method(DiscussionReply, "deleteMany", async () => {});
+  t.mock.method(Upvote, "deleteMany", async () => {});
+  t.mock.method(DailyEventLog, "find", () => ({ session: () => lean([]) }));
+  const invoke = async (user) => {
+    const res = { statusCode: 0, status(code) { this.statusCode = code; return this; }, json(data) { this.data = data; return this; } };
+    await deleteDiscussion({ params: { communityId, discussionId }, user: { tenantId, authorId: user } }, res);
+    return res.statusCode;
+  };
+
+  assert.equal(await invoke(id()), 403);
+  globalRole = "student";
+  assert.equal(await invoke(id()), 403);
+  globalRole = "director";
+  assert.equal(await invoke(id()), 403);
+  globalRole = null;
+  assert.equal(await invoke(id()), 403);
+  assert.equal(deleted, 0);
+  assert.equal(await invoke(authorId), 200);
+  globalRole = "admin";
+  assert.equal(await invoke(id()), 200);
+  assert.equal(deleted, 2);
+  discussion = null;
+  assert.equal(await invoke(id()), 404);
+  assert.equal(deleted, 2);
 });
 
 test("an accepted answer cannot be marked on a non-Q&A discussion", async (t) => {

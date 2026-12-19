@@ -926,7 +926,8 @@ function ViewDiscussion() {
   const [repliesLoader, setRepliesLoader] = useState(false);
   const profile = getItem("profile");
 
-  const isOP = discussion?.authorId?.email === currentUserEmail;
+  const isOP = Boolean(currentUserEmail) && discussion?.authorId?.email === currentUserEmail;
+  const canEditDiscussion = isOP || getItem("role") === "admin";
   // Replace with membership check from community context
   const isCoordinator =
     getItem("role") === "coordinator" || getItem("role") === "admin";
@@ -1026,7 +1027,7 @@ function ViewDiscussion() {
           },
         ]
       : []),
-    ...(isOP || isCoordinator
+    ...(canEditDiscussion
       ? [
           {
             label: "Edit",
@@ -1035,7 +1036,7 @@ function ViewDiscussion() {
           },
         ]
       : []),
-    ...(isOP || isCoordinator
+    ...(canEditDiscussion
       ? [
           {
             label: "Delete discussion",
@@ -1343,6 +1344,7 @@ function ViewDiscussion() {
       navigate(`/techCommunityDetails/${communityId}?tab=discussions`);
     } catch (err) {
       console.error("Delete discussion error:", err);
+      toast.error(err?.response?.data?.message || "Unable to delete the discussion. Please try again.");
     }
   };
 

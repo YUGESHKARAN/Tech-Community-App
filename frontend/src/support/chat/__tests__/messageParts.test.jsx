@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cwd } from "node:process";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { AssistantParts, SourcesPart } from "./messageParts";
+import { AssistantParts, SourcesPart } from "../messageParts";
 
 const styles = readFileSync(resolve(cwd(), "src", "support", "support.css"), "utf8");
 

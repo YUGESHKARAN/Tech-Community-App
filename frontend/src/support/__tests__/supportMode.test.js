@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getRealRole, getSupportMode } from "./supportMode";
-import { storeItem } from "../utils/encode";
+import { getRealRole, getSupportMode } from "../supportMode";
+import { storeItem } from "../../utils/encode";
 
 const setEnv = ({ mode, url = "http://localhost:8001", roles } = {}) => {
   vi.stubEnv("VITE_SUPPORT_MODE", mode ?? "");

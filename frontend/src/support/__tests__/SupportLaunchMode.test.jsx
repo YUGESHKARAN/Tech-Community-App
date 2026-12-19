@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import SupportChatGate from "./SupportChatGate";
-import { SupportPanelProvider } from "./SupportPanelContext";
-import SupportChatRoot from "./SupportChatRoot";
-import SupportRoute from "./SupportRoute";
-import SupportNavButton from "./components/SupportNavButton";
-import { storeItem } from "../utils/encode";
-import { getConversation, listConversations } from "./api/conversationAdapter";
-import { streamChat } from "./api/supportClient";
+import SupportChatGate from "../SupportChatGate";
+import { SupportPanelProvider } from "../SupportPanelContext";
+import SupportChatRoot from "../SupportChatRoot";
+import SupportRoute from "../SupportRoute";
+import SupportNavButton from "../components/SupportNavButton";
+import { storeItem } from "../../utils/encode";
+import { getConversation, listConversations } from "../api/conversationAdapter";
+import { streamChat } from "../api/supportClient";
 
-vi.mock("../AuthContext", () => ({ useAuth: () => ({ isAuthenticated: true }) }));
-vi.mock("../utils/authToken", () => ({ getAuthToken: () => null }));
-vi.mock("./api/supportClient", () => ({ streamChat: vi.fn(), deleteConversation: vi.fn() }));
-vi.mock("./api/conversationAdapter", () => ({
+vi.mock("../../AuthContext", () => ({ useAuth: () => ({ isAuthenticated: true }) }));
+vi.mock("../../utils/authToken", () => ({ getAuthToken: () => null }));
+vi.mock("../api/supportClient", () => ({ streamChat: vi.fn(), deleteConversation: vi.fn() }));
+vi.mock("../api/conversationAdapter", () => ({
   getConversation: vi.fn(),
   listConversations: vi.fn(),
 }));

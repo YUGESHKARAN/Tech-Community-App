@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchConversation, fetchConversationPage } from "./supportClient";
-import { getConversation, listConversations } from "./conversationAdapter";
+import { fetchConversation, fetchConversationPage } from "../supportClient";
+import { getConversation, listConversations } from "../conversationAdapter";
 
-vi.mock("./supportClient", () => ({
+vi.mock("../supportClient", () => ({
   fetchConversationPage: vi.fn(),
   fetchConversation: vi.fn(),
 }));

@@ -1,12 +1,12 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
-const { Post } = require("../models/blogAuthorSchema");
-const Community = require("../models/communitySchema");
-const CommunityMembership = require("../models/communityMembershipSchema");
-const Discussion = require("../models/communityDiscussions/discussionsSchema");
-const DiscussionReply = require("../models/communityDiscussions/discussionsReplySchema");
-const { getCommunityLandingPage } = require("./techCommunity.Controller");
+const { Post } = require("../../models/blogAuthorSchema");
+const Community = require("../../models/communitySchema");
+const CommunityMembership = require("../../models/communityMembershipSchema");
+const Discussion = require("../../models/communityDiscussions/discussionsSchema");
+const DiscussionReply = require("../../models/communityDiscussions/discussionsReplySchema");
+const { getCommunityLandingPage } = require("../techCommunity.Controller");
 
 test("landing data includes tenant-scoped weekly discussion and reply activity", async (t) => {
   const id = new mongoose.Types.ObjectId();

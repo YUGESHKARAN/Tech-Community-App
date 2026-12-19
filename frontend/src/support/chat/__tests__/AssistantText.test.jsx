@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, within } from "@testing-library/react";
-import AssistantText from "./AssistantText";
+import AssistantText from "../AssistantText";
 
 const fixture1 = "To bookmark a post for later reading:\n\n1. Open the post you want to keep.  \n2. Click the **“Save”** control on the post – this adds the post to your bookmarks (click it again to remove the bookmark).  \n3. When you want to view your saved posts, select **“Bookmark”** in the navigation bar and choose the **“Posts”** tab on the **My Bookmarks** page.  \n\nYour bookmarks are personal to your signed‑in account and are not shared with other members.";
 const fixture2 = "1. Open the navigation menu and click **Analytics**.  \n2. Scroll down to the **“Top 10 Contributors”** section.\n\n*Only users with the **admin** role can access the institution‑level Analytics dashboard.*";

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseSseStream, SseParser } from "./sse";
-import { applyMessageEvent } from "../chat/messageParts";
+import { parseSseStream, SseParser } from "../sse";
+import { applyMessageEvent } from "../../chat/messageParts";
 
 describe("SSE parsing", () => {
   it.each([
