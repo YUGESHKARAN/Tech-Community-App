@@ -727,6 +727,12 @@ function CreateDiscussion() {
       .then((res) => {
         if (!active) return;
         const discussion = res.data.discussion;
+        const currentUserEmail = getItem("email");
+        if (currentUserRole !== "admin" &&
+            (!currentUserEmail || discussion.authorId?.email !== currentUserEmail)) {
+          setEditError("Not authorised to edit this discussion.");
+          return;
+        }
         setInitialDiscussion(discussion);
         setTitle(discussion.title);
         setBody(discussion.body);
@@ -741,7 +747,7 @@ function CreateDiscussion() {
       })
       .finally(() => { if (active) setEditLoading(false); });
     return () => { active = false; };
-  }, [communityId, discussionId, isEditing]);
+  }, [communityId, discussionId, isEditing, currentUserRole]);
   // const posts = SAMPLE_POSTS;
  // swap for settings.whoCanPost
 
