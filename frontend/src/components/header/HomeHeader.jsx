@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { TbSun, TbTrophy, TbCode, TbCalendarEvent } from "react-icons/tb";
+import {
+  TbSun,
+  TbTrophy,
+  TbCode,
+  TbCalendarEvent,
+  TbChevronDown,
+  TbArrowDown,
+} from "react-icons/tb";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/700.css";
@@ -54,7 +61,8 @@ const HILLS = [
 const hillHeight = ({ base, amp, phase }, x, width, height) => {
   const scale = Math.min(height, width < 768 ? 360 : 400); // lower hills keep the chips clear
   const t = x / width;
-  const wave = Math.sin(t * 11 + phase) * 0.6 + Math.sin(t * 29 + phase * 2) * 0.4;
+  const wave =
+    Math.sin(t * 11 + phase) * 0.6 + Math.sin(t * 29 + phase * 2) * 0.4;
   const raw = scale * (base * (0.55 + 0.9 * t * t) + amp * wave);
   return Math.max(0, Math.round(raw / STEP) * STEP);
 };
@@ -141,7 +149,9 @@ function PixelSky() {
     // Flag on the hill at the right edge, clear of the banner
     const drawFlag = (animate) => {
       const x = Math.floor((width - 28) / STEP) * STEP;
-      const top = height - Math.max(...HILLS.map((hill) => hillHeight(hill, x, width, height)));
+      const top =
+        height -
+        Math.max(...HILLS.map((hill) => hillHeight(hill, x, width, height)));
 
       ctx.globalAlpha = 1;
       ctx.fillStyle = "#a7f3d0";
@@ -150,7 +160,10 @@ function PixelSky() {
       ctx.fillStyle = "#34d399";
       for (let col = 0; col < 5; col++) {
         // the ripple travels away from the pole
-        const lift = animate && col > 0 && (col - Math.floor(tick / 3) + 400) % 4 < 2 ? 2 : 0;
+        const lift =
+          animate && col > 0 && (col - Math.floor(tick / 3) + 400) % 4 < 2
+            ? 2
+            : 0;
         ctx.fillRect(x + 5 + col * 4, top - 32 + lift, 4, 12);
       }
     };
@@ -256,7 +269,7 @@ function PixelSky() {
   );
 }
 
-function HomeHeader({ events = UPCOMING }) {
+function HomeHeader({ events = UPCOMING, onScrollDown }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchX = useRef(null);
@@ -289,31 +302,31 @@ function HomeHeader({ events = UPCOMING }) {
       <PixelHorizon />
       <PixelSky />
 
-      <div className="relative grid w-full items-center gap-8 p-5 pb-28 md:p-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_520px] xl:px-14 2xl:grid-cols-[minmax(0,1fr)_600px]">
+      <div className="relative grid w-full items-center gap-4 md:gap-8 p-5 pb-28 md:p-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_520px] xl:px-14 2xl:grid-cols-[minmax(0,1fr)_600px]">
         {/* ---------- Left ---------- */}
         <div className="min-w-0 max-w-2xl">
-          <span className="inline-flex items-center gap-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.14em] text-emerald-400 md:text-[13px]">
+          <span className="inline-flex items-center gap-2.5 rounded-sm border border-emerald-500/30 bg-emerald-500/10 px-2 md:px-3 py-1 md:py-1.5 text-[10px] md:text-xs font-medium uppercase tracking-[0.14em] text-emerald-400 md:text-[13px]">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400 motion-reduce:animate-none" />
             Coming soon
           </span>
 
           <h1
             style={{ fontFamily: "'Jersey 10', 'JetBrains Mono', monospace" }}
-            className="mt-5 text-[44px] font-normal leading-none tracking-[0.01em] text-slate-100 md:text-[56px] xl:text-[72px] xl:leading-[0.95]"
+            className="md:mt-5 mt-2 text-[48px] font-normal leading-none tracking-[0.01em] text-slate-100 md:text-[56px] xl:text-[72px] xl:leading-[0.95]"
           >
             Build your product
             <br className="hidden sm:block" /> this summer
           </h1>
 
-          <p className="mt-4 max-w-xl text-sm leading-[1.8] text-slate-400 md:text-sm xl:text-[15px]">
-            Seasonal challenges, contests and hackathons open soon. Earn bonus XP
-            and climb the leaderboard from day one.
+          <p className="md:mt-4 mt-2 max-w-xl text-[13px] leading-[1.8] text-slate-400 md:text-sm xl:text-[15px]">
+            Seasonal challenges, contests and hackathons open soon. Earn bonus
+            XP and climb the leaderboard from day one.
           </p>
 
           <p className="mt-6 text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500">
             Upcoming programs
           </p>
-          <div className="mt-3 flex flex-wrap gap-3">
+          <div className="mt-3 flex flex-wrap gap-1.5 md:gap-3">
             {events.map((ev, i) => {
               const Icon = TYPE_ICON[ev.type] || TbCalendarEvent;
               const active = i === index;
@@ -323,14 +336,18 @@ function HomeHeader({ events = UPCOMING }) {
                   type="button"
                   onClick={() => setIndex(i)}
                   aria-pressed={active}
-                  className={`inline-flex min-h-[40px] items-center gap-2.5 rounded-lg border px-3.5 text-[13px] transition-colors ${
+                  className={`inline-flex h-[30px] md:min-h-[40px] items-center gap-2.5 rounded-lg border px-3.5 text-[11px] md:text-[13px] transition-colors ${
                     active
                       ? "border-emerald-400 bg-emerald-500/10"
                       : "border-white/[0.1] bg-[#0b0f19] hover:border-white/[0.22]"
                   }`}
                 >
-                  <Icon className={`text-base ${active ? "text-emerald-400" : "text-slate-400"}`} />
-                  <span className={`font-medium ${active ? "text-emerald-300" : "text-slate-200"}`}>
+                  <Icon
+                    className={`text-base ${active ? "text-emerald-400" : "text-slate-400"}`}
+                  />
+                  <span
+                    className={`font-medium ${active ? "text-emerald-300" : "text-slate-200"}`}
+                  >
                     {ev.name}
                   </span>
                   <span className="tabular-nums text-slate-500">{ev.date}</span>
@@ -400,7 +417,9 @@ function HomeHeader({ events = UPCOMING }) {
                     onClick={() => setIndex(i)}
                     aria-label={`Show ${ev.title}`}
                     className={`h-2 rounded-full transition-all duration-300 ${
-                      i === index ? "w-5 bg-emerald-400" : "w-2 bg-white/30 hover:bg-white/50"
+                      i === index
+                        ? "w-5 bg-emerald-400"
+                        : "w-2 bg-white/30 hover:bg-white/50"
                     }`}
                   />
                 ))}
@@ -409,6 +428,42 @@ function HomeHeader({ events = UPCOMING }) {
           </div>
         </div>
       </div>
+
+      {/* Scroll Down Indicator */}
+      <button
+        type="button"
+        onClick={onScrollDown}
+        aria-label="Scroll down to explore posts"
+        className="
+          absolute bottom-7 left-1/2 z-20
+          -translate-x-1/2
+          group inline-flex items-center gap-3
+          rounded-full
+          border border-emerald-400/20
+          bg-[#101820]/80
+          px-4 py-2.5
+          text-slate-400
+          shadow-[0_4px_20px_rgba(0,0,0,0.25)]
+          backdrop-blur-md
+          transition-all duration-300 ease-out
+          hover:border-emerald-400/50
+          hover:bg-emerald-400/[0.08]
+          hover:text-emerald-300
+          hover:shadow-[0_0_22px_rgba(16,185,129,0.12)]
+          focus-visible:outline-none
+          focus-visible:ring-2
+          focus-visible:ring-emerald-400
+          motion-reduce:transition-none
+        "
+      >
+        <span className="text-[10px] font-semibold uppercase tracking-[0.16em]">
+          Scroll down
+        </span>
+
+        <span className="flex items-center justify-center transition-transform duration-300 group-hover:translate-y-1">
+          <TbArrowDown  className="text-emerald-400 md:text-sm text-xs " />
+        </span>
+      </button>
     </section>
   );
 }
