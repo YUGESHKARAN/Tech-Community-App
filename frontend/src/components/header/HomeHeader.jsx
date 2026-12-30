@@ -323,7 +323,7 @@ function HomeHeader({ events = UPCOMING, onScrollDown }) {
             XP and climb the leaderboard from day one.
           </p>
 
-          <p className="mt-6 text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500">
+          <p className="md:mt-6 mt-4 text-[10px] md:text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500">
             Upcoming programs
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5 md:gap-3">
