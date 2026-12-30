@@ -184,11 +184,11 @@ export default function MessageList({ compact = false }) {
       className={`min-h-0 scrollbar-hide flex-1 overflow-y-auto ${compact ? "px-4 py-3" : "px-5 py-5"}`}
     >
       {loadingConversation ? (
-        <div className="space-y-3" aria-label="Loading conversation">
+        <div className="space-y-3  max-w-lg mx-auto relative md:max-w-[720px] " aria-label="Loading conversation">
           {[0, 1, 2].map((item) => (
             <div
               key={item}
-              className="h-12 max-w-lg animate-pulse rounded-xl border border-[var(--sc-border)] bg-[var(--sc-raised)]"
+              className="h-12 w-full  animate-pulse rounded-xl border border-[var(--sc-border)] bg-[var(--sc-raised)]"
             />
           ))}
         </div>
