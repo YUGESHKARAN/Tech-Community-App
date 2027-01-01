@@ -443,7 +443,8 @@ const impersonateTenant = async (req, res) => {
       tenantId,
       role:          'admin',
       email:         req.user.email, // director's own email
-      authorId:      req.user.authorId,
+      // authorId:      req.user.authorId,
+      directorId:    req.user.directorId,
 
       // impersonation markers
       impersonation:  true,
@@ -468,7 +469,8 @@ const impersonateTenant = async (req, res) => {
     writeAuditLog({
       action:         'tenant.impersonate',
       targetTenantId: tenantId,
-      performedBy:    { authorId: req.user.authorId, email: req.user.email, role: req.user.role },
+      // performedBy:    { authorId: req.user.authorId, email: req.user.email, role: req.user.role },
+      performedBy:    { directorId: req.user.directorId, email: req.user.email, role: req.user.role },
       before:         null,
       after:          null,
       meta: {
